@@ -1,9 +1,21 @@
 spring:
   application:
     name: snippet-service
+  jpa:
+    hibernate:
+      ddl-auto: update
   security:
     oauth2:
       resourceserver:
         jwt:
           issuer-uri: https://${AUTH0_DOMAIN}/
           audiences: ${AUTH0_AUDIENCE}
+
+# URLs de los otros servicios. Los valores por defecto sirven para correrlo en la Mac con el compose.
+services:
+  permission:
+    url: ${PERMISSION_SERVICE_URL:http://localhost:8081}
+  printscript:
+    url: ${PRINTSCRIPT_SERVICE_URL:http://localhost:8083}
+  asset:
+    url: ${ASSET_SERVICE_URL:http://localhost:8084/v1/asset}
