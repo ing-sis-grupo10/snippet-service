@@ -1,0 +1,39 @@
+package ar.edu.austral.grupo10.snippet.model;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Embeddable;
+
+// Un problema que encontró el linter. No es una entidad propia: vive dentro del snippet.
+@Embeddable
+public class LintIssue {
+
+    @Column(nullable = false, length = 500)
+    private String message;
+
+    // "line" y "column" son palabras reservadas de SQL.
+    @Column(name = "line_number", nullable = false)
+    private int line;
+
+    @Column(name = "column_number", nullable = false)
+    private int column;
+
+    protected LintIssue() {}
+
+    public LintIssue(String message, int line, int column) {
+        this.message = message;
+        this.line = line;
+        this.column = column;
+    }
+
+    public String getMessage() {
+        return message;
+    }
+
+    public int getLine() {
+        return line;
+    }
+
+    public int getColumn() {
+        return column;
+    }
+}

@@ -1,0 +1,149 @@
+package ar.edu.austral.grupo10.snippet.model;
+
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+// Solo los datos del snippet: el contenido vive en el asset-service.
+@Entity
+public class Snippet {
+
+    @Id @GeneratedValue private UUID id;
+
+    // El "sub" del JWT de quien lo creó.
+    @Column(name = "owner_id", nullable = false)
+    private String ownerId;
+
+    @Column(nullable = false)
+    private String name;
+
+    @Column(length = 1000)
+    private String description;
+
+    @Column(nullable = false)
+    private String language;
+
+    @Column(nullable = false)
+    private String version;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lint_status", nullable = false)
+    private LintStatus lintStatus;
+
+    @Column(name = "lint_revision", nullable = false)
+    private int lintRevision;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "format_status", nullable = false)
+    private FormatStatus formatStatus;
+
+    @Column(name = "format_revision", nullable = false)
+    private int formatRevision;
+
+    @ElementCollection
+    @CollectionTable(name = "lint_issue", joinColumns = @JoinColumn(name = "snippet_id"))
+    private List<LintIssue> issues = new ArrayList<>();
+
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    protected Snippet() {}
+
+    public Snippet(
+            String ownerId, String name, String description, String language, String version) {
+        this.ownerId = ownerId;
+        this.name = name;
+        this.description = description;
+        this.language = language;
+        this.version = version;
+        this.lintStatus = LintStatus.PENDING;
+        this.formatStatus = FormatStatus.PENDING;
+        this.createdAt = Instant.now();
+        this.updatedAt = this.createdAt;
+    }
+
+    public void update(String name, String description, String version) {
+        this.name = name;
+        this.description = description;
+        this.version = version;
+        this.updatedAt = Instant.now();
+    }
+
+    // Cada linteo nuevo sube la revisión: así, cuando sea asíncrono, se descartan resultados
+    // viejos.
+    public void startLint() {
+        this.lintStatus = LintStatus.PENDING;
+        this.lintRevision++;
+    }
+
+    public void finishLint(List<LintIssue> found) {
+        this.issues.clear();
+        this.issues.addAll(found);
+        this.lintStatus = found.isEmpty() ? LintStatus.VALID : LintStatus.INVALID;
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public String getOwnerId() {
+        return ownerId;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public String getLanguage() {
+        return language;
+    }
+
+    public String getVersion() {
+        return version;
+    }
+
+    public LintStatus getLintStatus() {
+        return lintStatus;
+    }
+
+    public int getLintRevision() {
+        return lintRevision;
+    }
+
+    public FormatStatus getFormatStatus() {
+        return formatStatus;
+    }
+
+    public int getFormatRevision() {
+        return formatRevision;
+    }
+
+    public List<LintIssue> getIssues() {
+        return issues;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+}
