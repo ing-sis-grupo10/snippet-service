@@ -1,0 +1,38 @@
+package ar.edu.austral.grupo10.snippet.dto;
+
+import ar.edu.austral.grupo10.snippet.client.Role;
+import ar.edu.austral.grupo10.snippet.model.FormatStatus;
+import ar.edu.austral.grupo10.snippet.model.LintStatus;
+import ar.edu.austral.grupo10.snippet.model.Snippet;
+import java.util.List;
+import java.util.UUID;
+
+// El detalle: incluye el contenido, los issues de linteo y el rol de quien lo pide.
+public record SnippetDetail(
+        UUID id,
+        String name,
+        String description,
+        String language,
+        String version,
+        String ownerId,
+        String content,
+        LintStatus lintStatus,
+        FormatStatus formatStatus,
+        List<IssueResponse> issues,
+        Role role) {
+
+    public static SnippetDetail from(Snippet snippet, String content, Role role) {
+        return new SnippetDetail(
+                snippet.getId(),
+                snippet.getName(),
+                snippet.getDescription(),
+                snippet.getLanguage(),
+                snippet.getVersion(),
+                snippet.getOwnerId(),
+                content,
+                snippet.getLintStatus(),
+                snippet.getFormatStatus(),
+                snippet.getIssues().stream().map(IssueResponse::from).toList(),
+                role);
+    }
+}
