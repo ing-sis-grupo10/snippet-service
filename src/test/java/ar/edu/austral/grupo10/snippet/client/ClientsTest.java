@@ -7,6 +7,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import ar.edu.austral.grupo10.snippet.dto.UserResponse;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -101,6 +102,20 @@ class ClientsTest {
         assertThatThrownBy(() -> client.validate("x", "9.9"))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(client.lint("let my_var = 1;", "1.1")).hasSize(1);
+        server.verify();
+    }
+
+    @Test
+    void permissionClientSearchesUsers() {
+        PermissionClient client = new PermissionClient(builder, "http://perm");
+        server.expect(requestTo("http://perm/users?search=rol"))
+                .andRespond(
+                        withSuccess(
+                                "[{\"id\":\"auth0|1\",\"email\":\"con-rol@snippet.test\"}]",
+                                MediaType.APPLICATION_JSON));
+
+        assertThat(client.searchUsers("rol"))
+                .containsExactly(new UserResponse("auth0|1", "con-rol@snippet.test"));
         server.verify();
     }
 }

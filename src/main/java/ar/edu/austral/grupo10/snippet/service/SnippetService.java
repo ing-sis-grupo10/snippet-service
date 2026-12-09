@@ -10,6 +10,7 @@ import ar.edu.austral.grupo10.snippet.dto.PageResponse;
 import ar.edu.austral.grupo10.snippet.dto.SnippetDetail;
 import ar.edu.austral.grupo10.snippet.dto.SnippetRequest;
 import ar.edu.austral.grupo10.snippet.dto.SnippetSummary;
+import ar.edu.austral.grupo10.snippet.dto.UserResponse;
 import ar.edu.austral.grupo10.snippet.model.LintIssue;
 import ar.edu.austral.grupo10.snippet.model.Snippet;
 import ar.edu.austral.grupo10.snippet.repository.SnippetRepository;
@@ -111,6 +112,26 @@ public class SnippetService {
         Snippet snippet = findAccessible(userId, id);
         Role role = permissions.roleOf(userId, id).orElseThrow();
         return SnippetDetail.from(snippet, assets.get(id), role);
+    }
+
+    // #7: solo el owner comparte; el otro usuario recibe permiso de lectura.
+    @Transactional(readOnly = true)
+    public SnippetDetail share(String userId, UUID id, String targetUserId) {
+        Snippet snippet = findAccessible(userId, id);
+        requireOwner(userId, id);
+        requireText(targetUserId, "userId");
+        if (targetUserId.equals(userId)) {
+            throw new IllegalArgumentException("No podés compartir un snippet con vos mismo");
+        }
+        permissions.grant(targetUserId, id, Role.READ);
+        return SnippetDetail.from(snippet, assets.get(id), Role.OWNER);
+    }
+
+    // Para el buscador de "compartir": no tiene sentido ofrecerse a uno mismo.
+    public List<UserResponse> searchUsers(String userId, String search) {
+        return permissions.searchUsers(search).stream()
+                .filter(user -> !user.id().equals(userId))
+                .toList();
     }
 
     @Transactional
