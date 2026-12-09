@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -20,6 +21,7 @@ import ar.edu.austral.grupo10.snippet.client.PermissionClient;
 import ar.edu.austral.grupo10.snippet.client.PrintScriptClient;
 import ar.edu.austral.grupo10.snippet.client.Relation;
 import ar.edu.austral.grupo10.snippet.client.Role;
+import ar.edu.austral.grupo10.snippet.dto.UserResponse;
 import ar.edu.austral.grupo10.snippet.repository.SnippetRepository;
 import com.jayway.jsonpath.JsonPath;
 import java.util.List;
@@ -217,5 +219,49 @@ class SnippetControllerTest {
         verify(assets).delete(id);
         verify(permissions).deleteBySnippet(id);
         assertThat(repository.existsById(id)).isFalse();
+    }
+
+    private static MockHttpServletRequestBuilder shareWith(UUID id, String userId) {
+        return post("/snippets/{id}/share", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"userId\":\"" + userId + "\"}");
+    }
+
+    @Test
+    void ownerSharesWithReadPermission() throws Exception {
+        UUID id = createAs(ANA);
+        when(assets.get(id)).thenReturn("println(1);");
+        mvc.perform(shareWith(id, BETO).with(user(ANA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("OWNER"));
+        verify(permissions).grant(BETO, id, Role.READ);
+    }
+
+    @Test
+    void onlyTheOwnerCanShare() throws Exception {
+        UUID id = createAs(ANA);
+        when(permissions.roleOf(BETO, id)).thenReturn(Optional.of(Role.READ));
+        mvc.perform(shareWith(id, "auth0|carla").with(user(BETO)))
+                .andExpect(status().isForbidden());
+        verify(permissions, never()).grant("auth0|carla", id, Role.READ);
+    }
+
+    @Test
+    void cannotShareWithYourself() throws Exception {
+        UUID id = createAs(ANA);
+        mvc.perform(shareWith(id, ANA).with(user(ANA))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void searchUsersLeavesOutTheCaller() throws Exception {
+        when(permissions.searchUsers("snippet"))
+                .thenReturn(
+                        List.of(
+                                new UserResponse(ANA, "ana@snippet.test"),
+                                new UserResponse(BETO, "beto@snippet.test")));
+        mvc.perform(get("/users").param("search", "snippet").with(user(ANA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].email").value("beto@snippet.test"));
     }
 }

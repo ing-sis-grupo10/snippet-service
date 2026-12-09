@@ -1,5 +1,6 @@
 package ar.edu.austral.grupo10.snippet.client;
 
+import ar.edu.austral.grupo10.snippet.dto.UserResponse;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -61,6 +62,15 @@ public class PermissionClient {
 
     public void deleteBySnippet(UUID snippetId) {
         client.delete().uri("/permissions/snippets/{id}", snippetId).retrieve().toBodilessEntity();
+    }
+
+    public List<UserResponse> searchUsers(String search) {
+        UserResponse[] users =
+                client.get()
+                        .uri(uri -> uri.path("/users").queryParam("search", search).build())
+                        .retrieve()
+                        .body(UserResponse[].class);
+        return users == null ? List.of() : List.of(users);
     }
 
     private record RoleResponse(Role role) {}

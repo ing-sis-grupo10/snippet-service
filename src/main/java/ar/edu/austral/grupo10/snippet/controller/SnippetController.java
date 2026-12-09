@@ -2,6 +2,7 @@ package ar.edu.austral.grupo10.snippet.controller;
 
 import ar.edu.austral.grupo10.snippet.client.Relation;
 import ar.edu.austral.grupo10.snippet.dto.PageResponse;
+import ar.edu.austral.grupo10.snippet.dto.ShareRequest;
 import ar.edu.austral.grupo10.snippet.dto.SnippetDetail;
 import ar.edu.austral.grupo10.snippet.dto.SnippetRequest;
 import ar.edu.austral.grupo10.snippet.dto.SnippetSummary;
@@ -73,6 +74,14 @@ public class SnippetController {
     @GetMapping("/{id}")
     public SnippetDetail get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         return service.get(jwt.getSubject(), id);
+    }
+
+    @PostMapping("/{id}/share")
+    public SnippetDetail share(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @RequestBody ShareRequest request) {
+        return service.share(jwt.getSubject(), id, request.userId());
     }
 
     @DeleteMapping("/{id}")

@@ -21,7 +21,8 @@ public class SecurityConfig {
                         auth ->
                                 auth.requestMatchers("/actuator/health/**")
                                         .permitAll()
-                                        .requestMatchers(HttpMethod.GET, "/snippets/**")
+                                        .requestMatchers(
+                                                HttpMethod.GET, "/snippets/**", "/users/**")
                                         .hasAuthority("SCOPE_read:snippets")
                                         .requestMatchers("/snippets/**")
                                         .hasAuthority("SCOPE_write:snippets")
