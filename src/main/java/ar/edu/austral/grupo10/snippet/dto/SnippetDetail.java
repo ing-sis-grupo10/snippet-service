@@ -7,7 +7,7 @@ import ar.edu.austral.grupo10.snippet.model.Snippet;
 import java.util.List;
 import java.util.UUID;
 
-// El detalle: incluye el contenido, los issues de linteo y el rol de quien lo pide.
+// El detalle: incluye el contenido, las violaciones de linteo y el rol de quien lo pide.
 public record SnippetDetail(
         UUID id,
         String name,
@@ -18,7 +18,7 @@ public record SnippetDetail(
         String content,
         LintStatus lintStatus,
         FormatStatus formatStatus,
-        List<IssueResponse> issues,
+        List<ViolationResponse> violations,
         Role role) {
 
     public static SnippetDetail from(Snippet snippet, String content, Role role) {
@@ -32,7 +32,7 @@ public record SnippetDetail(
                 content,
                 snippet.getLintStatus(),
                 snippet.getFormatStatus(),
-                snippet.getIssues().stream().map(IssueResponse::from).toList(),
+                snippet.getViolations().stream().map(ViolationResponse::from).toList(),
                 role);
     }
 }

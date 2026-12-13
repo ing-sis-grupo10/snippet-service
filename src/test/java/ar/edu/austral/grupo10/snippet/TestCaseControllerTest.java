@@ -1,6 +1,7 @@
 package ar.edu.austral.grupo10.snippet;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -11,8 +12,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import ar.edu.austral.grupo10.snippet.client.AssetClient;
+import ar.edu.austral.grupo10.snippet.client.LanguageClient;
+import ar.edu.austral.grupo10.snippet.client.Languages;
 import ar.edu.austral.grupo10.snippet.client.PermissionClient;
-import ar.edu.austral.grupo10.snippet.client.PrintScriptClient;
 import ar.edu.austral.grupo10.snippet.client.Role;
 import ar.edu.austral.grupo10.snippet.client.TestRunResult;
 import ar.edu.austral.grupo10.snippet.model.Snippet;
@@ -50,12 +52,15 @@ class TestCaseControllerTest {
 
     @MockitoBean private AssetClient assets;
     @MockitoBean private PermissionClient permissions;
-    @MockitoBean private PrintScriptClient printScript;
+    @MockitoBean private Languages languages;
+
+    private final LanguageClient printScript = mock(LanguageClient.class);
 
     private UUID snippetId;
 
     @BeforeEach
     void setUp() {
+        when(languages.get("printscript")).thenReturn(printScript);
         Snippet snippet = new Snippet(ANA, "Hola", "", "printscript", "1.1");
         snippetId = snippets.save(snippet).getId();
         when(permissions.roleOf(ANA, snippetId)).thenReturn(Optional.of(Role.OWNER));

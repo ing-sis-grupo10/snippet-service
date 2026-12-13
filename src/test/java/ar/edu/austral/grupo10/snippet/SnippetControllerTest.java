@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -19,10 +20,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import ar.edu.austral.grupo10.snippet.client.AssetClient;
 import ar.edu.austral.grupo10.snippet.client.Diagnostic;
+import ar.edu.austral.grupo10.snippet.client.InvalidCodeException;
+import ar.edu.austral.grupo10.snippet.client.LanguageClient;
+import ar.edu.austral.grupo10.snippet.client.LanguageInfo;
+import ar.edu.austral.grupo10.snippet.client.LanguageRequestException;
+import ar.edu.austral.grupo10.snippet.client.Languages;
 import ar.edu.austral.grupo10.snippet.client.PermissionClient;
-import ar.edu.austral.grupo10.snippet.client.PrintScriptClient;
 import ar.edu.austral.grupo10.snippet.client.Relation;
 import ar.edu.austral.grupo10.snippet.client.Role;
+import ar.edu.austral.grupo10.snippet.client.ServiceUnavailableException;
 import ar.edu.austral.grupo10.snippet.dto.UserResponse;
 import ar.edu.austral.grupo10.snippet.repository.SnippetRepository;
 import com.jayway.jsonpath.JsonPath;
@@ -57,12 +63,15 @@ class SnippetControllerTest {
 
     @MockitoBean private AssetClient assets;
     @MockitoBean private PermissionClient permissions;
-    @MockitoBean private PrintScriptClient printScript;
+    @MockitoBean private Languages languages;
+
+    private final LanguageClient printScript = mock(LanguageClient.class);
 
     @BeforeEach
     void setUp() {
         repository.deleteAll();
-        when(printScript.validate(anyString(), anyString())).thenReturn(List.of());
+        when(languages.get("printscript")).thenReturn(printScript);
+        when(printScript.language()).thenReturn("printscript");
         when(printScript.lint(anyString(), anyString())).thenReturn(List.of());
     }
 
@@ -119,18 +128,23 @@ class SnippetControllerTest {
     }
 
     @Test
-    void lintIssuesMakeItInvalid() throws Exception {
+    void lintViolationsMakeItInvalid() throws Exception {
         when(printScript.lint(anyString(), anyString()))
-                .thenReturn(List.of(new Diagnostic("Se esperaba camelCase", 1, 5)));
+                .thenReturn(
+                        List.of(
+                                new Diagnostic(
+                                        "identifier_format", "Se esperaba camelCase", 1, 5)));
         mvc.perform(json(post("/snippets")).with(user(ANA)))
                 .andExpect(jsonPath("$.lintStatus").value("INVALID"))
-                .andExpect(jsonPath("$.issues[0].column").value(5));
+                .andExpect(jsonPath("$.violations[0].rule").value("identifier_format"))
+                .andExpect(jsonPath("$.violations[0].column").value(5));
     }
 
     @Test
     void invalidSnippetIsNotSaved() throws Exception {
-        when(printScript.validate(anyString(), anyString()))
-                .thenReturn(List.of(new Diagnostic("Se esperaba ';'", 1, 12)));
+        doThrow(new InvalidCodeException(List.of(new Diagnostic(null, "Se esperaba ';'", 1, 12))))
+                .when(printScript)
+                .validate(anyString(), anyString());
         mvc.perform(json(post("/snippets")).with(user(ANA)))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors[0].line").value(1));
@@ -139,6 +153,8 @@ class SnippetControllerTest {
 
     @Test
     void unsupportedLanguageIsBadRequest() throws Exception {
+        when(languages.get("python"))
+                .thenThrow(new LanguageRequestException("Lenguaje no soportado: python"));
         mvc.perform(
                         post("/snippets")
                                 .with(user(ANA))
@@ -146,7 +162,33 @@ class SnippetControllerTest {
                                 .content(
                                         "{\"name\":\"x\",\"language\":\"python\","
                                                 + "\"version\":\"1\",\"content\":\"x\"}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Lenguaje no soportado: python"));
+    }
+
+    @Test
+    void languageDownIsServiceUnavailableAndSavesNothing() throws Exception {
+        doThrow(new ServiceUnavailableException("printscript", new IllegalStateException()))
+                .when(printScript)
+                .validate(anyString(), anyString());
+        mvc.perform(json(post("/snippets")).with(user(ANA)))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("El servicio de printscript no está disponible"));
+        assertThat(repository.count()).isZero();
+    }
+
+    @Test
+    void listsTheAvailableLanguages() throws Exception {
+        when(languages.available())
+                .thenReturn(List.of(new LanguageInfo("printscript", List.of("1.0", "1.1"), "1.1")));
+        mvc.perform(get("/languages").with(user(ANA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].language").value("printscript"))
+                .andExpect(jsonPath("$[0].versions[1]").value("1.1"))
+                .andExpect(jsonPath("$[0].defaultVersion").value("1.1"));
+        mvc.perform(get("/languages")).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -184,6 +226,24 @@ class SnippetControllerTest {
                 .andExpect(jsonPath("$.name").value("Nuevo"))
                 .andExpect(jsonPath("$.content").value("println(2);"));
         verify(assets).put(id, "println(2);");
+    }
+
+    @Test
+    void updateCanChangeTheLanguage() throws Exception {
+        UUID id = createAs(ANA);
+        LanguageClient python = mock(LanguageClient.class);
+        when(languages.get("python")).thenReturn(python);
+        when(python.language()).thenReturn("python");
+        mvc.perform(
+                        put("/snippets/{id}", id)
+                                .with(user(ANA))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"name\":\"Hola\",\"language\":\"python\","
+                                                + "\"version\":\"3\",\"content\":\"print(1)\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.language").value("python"));
+        verify(python).validate("print(1)", "3");
     }
 
     @Test

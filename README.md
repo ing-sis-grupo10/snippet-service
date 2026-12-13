@@ -8,7 +8,7 @@ operación sobre los snippets y guarda sus datos, su estado y sus tests. Lo dem�
 | Auth0 | Identificar al usuario: cada pedido trae un JWT y el usuario es su `sub` |
 | permission-service | Saber qué rol tiene el usuario sobre un snippet (`OWNER` o `READ`) y buscar usuarios |
 | asset-service | Guardar el código de los snippets |
-| Servicio de lenguaje (printscript-service) | Validar, lintear y testear el código |
+| Servicios de lenguaje (hoy, printscript-service) | Validar, lintear y testear el código |
 
 Los endpoints están en `snippet-searcher-infra/docs/contracts.md`.
 
@@ -37,6 +37,12 @@ Los tests usan una base H2 en memoria y simulan los demás servicios: no hace fa
 | `PERMISSION_SERVICE_URL` | URL de permission-service | `http://localhost:8081` |
 | `PRINTSCRIPT_SERVICE_URL` | URL de printscript-service | `http://localhost:8083` |
 | `ASSET_SERVICE_URL` | URL de asset-service | `http://localhost:8084/v1/asset` |
+
+### Agregar un lenguaje
+
+El código no conoce ningún lenguaje en particular: a todos les habla igual, con el contrato de `contracts.md`.
+Para agregar uno alcanza con desplegar su servicio y configurar su URL, en `application.yaml`
+(`languages.<lenguaje>.url`) o con la variable de entorno `LANGUAGES_<LENGUAJE>_URL`.
 
 ## Calidad
 

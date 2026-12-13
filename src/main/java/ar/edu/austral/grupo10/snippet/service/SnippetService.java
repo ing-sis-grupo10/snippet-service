@@ -1,9 +1,9 @@
 package ar.edu.austral.grupo10.snippet.service;
 
 import ar.edu.austral.grupo10.snippet.client.AssetClient;
-import ar.edu.austral.grupo10.snippet.client.Diagnostic;
+import ar.edu.austral.grupo10.snippet.client.LanguageClient;
+import ar.edu.austral.grupo10.snippet.client.Languages;
 import ar.edu.austral.grupo10.snippet.client.PermissionClient;
-import ar.edu.austral.grupo10.snippet.client.PrintScriptClient;
 import ar.edu.austral.grupo10.snippet.client.Relation;
 import ar.edu.austral.grupo10.snippet.client.Role;
 import ar.edu.austral.grupo10.snippet.dto.PageResponse;
@@ -11,7 +11,7 @@ import ar.edu.austral.grupo10.snippet.dto.SnippetDetail;
 import ar.edu.austral.grupo10.snippet.dto.SnippetRequest;
 import ar.edu.austral.grupo10.snippet.dto.SnippetSummary;
 import ar.edu.austral.grupo10.snippet.dto.UserResponse;
-import ar.edu.austral.grupo10.snippet.model.LintIssue;
+import ar.edu.austral.grupo10.snippet.model.LintViolation;
 import ar.edu.austral.grupo10.snippet.model.Snippet;
 import ar.edu.austral.grupo10.snippet.repository.SnippetRepository;
 import ar.edu.austral.grupo10.snippet.repository.SnippetSpecifications;
@@ -26,24 +26,22 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SnippetService {
 
-    private static final String LANGUAGE = "printscript";
-
     private final SnippetRepository repository;
     private final AssetClient assets;
     private final PermissionClient permissions;
-    private final PrintScriptClient printScript;
+    private final Languages languages;
     private final TestCaseRepository testCases;
 
     public SnippetService(
             SnippetRepository repository,
             AssetClient assets,
             PermissionClient permissions,
-            PrintScriptClient printScript,
+            Languages languages,
             TestCaseRepository testCases) {
         this.repository = repository;
         this.assets = assets;
         this.permissions = permissions;
-        this.printScript = printScript;
+        this.languages = languages;
         this.testCases = testCases;
     }
 
@@ -53,10 +51,8 @@ public class SnippetService {
         requireText(request.name(), "name");
         requireText(request.version(), "version");
         requireText(request.content(), "content");
-        if (!LANGUAGE.equalsIgnoreCase(request.language())) {
-            throw new IllegalArgumentException("Lenguaje no soportado: " + request.language());
-        }
-        validate(request.content(), request.version());
+        LanguageClient language = languages.get(request.language());
+        language.validate(request.content(), request.version());
 
         Snippet snippet =
                 repository.save(
@@ -64,12 +60,12 @@ public class SnippetService {
                                 userId,
                                 request.name(),
                                 request.description(),
-                                LANGUAGE,
+                                language.language(),
                                 request.version()));
         try {
             assets.put(snippet.getId(), request.content());
             permissions.grant(userId, snippet.getId(), Role.OWNER);
-            lint(snippet, request.content());
+            lint(snippet, language, request.content());
         } catch (RuntimeException e) {
             cleanUp(snippet.getId(), e);
             throw e;
@@ -100,11 +96,16 @@ public class SnippetService {
         requireText(request.name(), "name");
         requireText(request.version(), "version");
         requireText(request.content(), "content");
-        validate(request.content(), request.version());
+        // El lenguaje es opcional al editar: si no viene, queda el que tenía.
+        LanguageClient language =
+                languages.get(
+                        request.language() == null ? snippet.getLanguage() : request.language());
+        language.validate(request.content(), request.version());
 
-        snippet.update(request.name(), request.description(), request.version());
+        snippet.update(
+                request.name(), request.description(), language.language(), request.version());
         assets.put(id, request.content());
-        lint(snippet, request.content());
+        lint(snippet, language, request.content());
         return SnippetDetail.from(snippet, request.content(), Role.OWNER);
     }
 
@@ -182,21 +183,14 @@ public class SnippetService {
         }
     }
 
-    private void validate(String content, String version) {
-        List<Diagnostic> errors = printScript.validate(content, version);
-        if (!errors.isEmpty()) {
-            throw new InvalidSnippetException(errors);
-        }
-    }
-
     // Por ahora el linteo es sincrónico; con Redis Streams (#15) pasa a segundo plano.
-    private void lint(Snippet snippet, String content) {
+    private static void lint(Snippet snippet, LanguageClient language, String content) {
         snippet.startLint();
-        List<LintIssue> issues =
-                printScript.lint(content, snippet.getVersion()).stream()
-                        .map(d -> new LintIssue(d.message(), d.line(), d.column()))
+        List<LintViolation> violations =
+                language.lint(content, snippet.getVersion()).stream()
+                        .map(d -> new LintViolation(d.rule(), d.message(), d.line(), d.column()))
                         .toList();
-        snippet.finishLint(issues);
+        snippet.finishLint(violations);
     }
 
     private static void requireText(String value, String field) {

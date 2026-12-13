@@ -1,17 +1,17 @@
-package ar.edu.austral.grupo10.snippet.service;
+package ar.edu.austral.grupo10.snippet.client;
 
-import ar.edu.austral.grupo10.snippet.client.Diagnostic;
 import java.util.ArrayList;
 import java.util.List;
 
-public class InvalidSnippetException extends RuntimeException {
+// El lenguaje rechazó el código: trae cada error con su posición.
+public class InvalidCodeException extends RuntimeException {
 
     // ArrayList y no List: las excepciones son serializables y SpotBugs exige que sus campos
     // también lo sean.
     private final ArrayList<Diagnostic> errors;
 
-    public InvalidSnippetException(List<Diagnostic> errors) {
-        super("El snippet no es válido");
+    public InvalidCodeException(List<Diagnostic> errors) {
+        super("El código no es válido");
         this.errors = new ArrayList<>(errors);
     }
 

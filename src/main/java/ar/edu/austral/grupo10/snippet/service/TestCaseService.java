@@ -1,7 +1,7 @@
 package ar.edu.austral.grupo10.snippet.service;
 
 import ar.edu.austral.grupo10.snippet.client.AssetClient;
-import ar.edu.austral.grupo10.snippet.client.PrintScriptClient;
+import ar.edu.austral.grupo10.snippet.client.Languages;
 import ar.edu.austral.grupo10.snippet.client.TestRunResult;
 import ar.edu.austral.grupo10.snippet.dto.TestCaseRequest;
 import ar.edu.austral.grupo10.snippet.dto.TestCaseResponse;
@@ -21,17 +21,17 @@ public class TestCaseService {
     private final SnippetService snippets;
     private final TestCaseRepository testCases;
     private final AssetClient assets;
-    private final PrintScriptClient printScript;
+    private final Languages languages;
 
     public TestCaseService(
             SnippetService snippets,
             TestCaseRepository testCases,
             AssetClient assets,
-            PrintScriptClient printScript) {
+            Languages languages) {
         this.snippets = snippets;
         this.testCases = testCases;
         this.assets = assets;
-        this.printScript = printScript;
+        this.languages = languages;
     }
 
     @Transactional(readOnly = true)
@@ -77,11 +77,13 @@ public class TestCaseService {
         Snippet snippet = snippets.findAccessible(userId, snippetId);
         TestCase testCase = find(snippetId, testId);
         TestRunResult result =
-                printScript.runTest(
-                        assets.get(snippetId),
-                        snippet.getVersion(),
-                        testCase.getInputs(),
-                        testCase.getExpectedOutputs());
+                languages
+                        .get(snippet.getLanguage())
+                        .runTest(
+                                assets.get(snippetId),
+                                snippet.getVersion(),
+                                testCase.getInputs(),
+                                testCase.getExpectedOutputs());
         testCase.recordRun(result.passed(), result.outputs(), result.error());
         return result;
     }

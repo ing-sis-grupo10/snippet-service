@@ -51,8 +51,8 @@ public class Snippet {
     private int formatRevision;
 
     @ElementCollection
-    @CollectionTable(name = "lint_issue", joinColumns = @JoinColumn(name = "snippet_id"))
-    private List<LintIssue> issues = new ArrayList<>();
+    @CollectionTable(name = "lint_violation", joinColumns = @JoinColumn(name = "snippet_id"))
+    private List<LintViolation> violations = new ArrayList<>();
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -75,9 +75,10 @@ public class Snippet {
         this.updatedAt = this.createdAt;
     }
 
-    public void update(String name, String description, String version) {
+    public void update(String name, String description, String language, String version) {
         this.name = name;
         this.description = description;
+        this.language = language;
         this.version = version;
         this.updatedAt = Instant.now();
     }
@@ -89,9 +90,9 @@ public class Snippet {
         this.lintRevision++;
     }
 
-    public void finishLint(List<LintIssue> found) {
-        this.issues.clear();
-        this.issues.addAll(found);
+    public void finishLint(List<LintViolation> found) {
+        this.violations.clear();
+        this.violations.addAll(found);
         this.lintStatus = found.isEmpty() ? LintStatus.VALID : LintStatus.INVALID;
     }
 
@@ -135,8 +136,8 @@ public class Snippet {
         return formatRevision;
     }
 
-    public List<LintIssue> getIssues() {
-        return issues;
+    public List<LintViolation> getViolations() {
+        return violations;
     }
 
     public Instant getCreatedAt() {
