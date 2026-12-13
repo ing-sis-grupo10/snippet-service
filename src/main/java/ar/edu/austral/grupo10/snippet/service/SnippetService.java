@@ -15,6 +15,7 @@ import ar.edu.austral.grupo10.snippet.model.LintIssue;
 import ar.edu.austral.grupo10.snippet.model.Snippet;
 import ar.edu.austral.grupo10.snippet.repository.SnippetRepository;
 import ar.edu.austral.grupo10.snippet.repository.SnippetSpecifications;
+import ar.edu.austral.grupo10.snippet.repository.TestCaseRepository;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -31,16 +32,19 @@ public class SnippetService {
     private final AssetClient assets;
     private final PermissionClient permissions;
     private final PrintScriptClient printScript;
+    private final TestCaseRepository testCases;
 
     public SnippetService(
             SnippetRepository repository,
             AssetClient assets,
             PermissionClient permissions,
-            PrintScriptClient printScript) {
+            PrintScriptClient printScript,
+            TestCaseRepository testCases) {
         this.repository = repository;
         this.assets = assets;
         this.permissions = permissions;
         this.printScript = printScript;
+        this.testCases = testCases;
     }
 
     // #1 y #3: valida, guarda los datos acá, el contenido en el asset-service y el permiso OWNER.
@@ -140,18 +144,19 @@ public class SnippetService {
         requireOwner(userId, id);
         assets.delete(id);
         permissions.deleteBySnippet(id);
+        testCases.deleteBySnippetId(id);
         repository.delete(snippet);
     }
 
     // Si no existe o el usuario no tiene ningún permiso, para él "no existe".
-    private Snippet findAccessible(String userId, UUID id) {
+    public Snippet findAccessible(String userId, UUID id) {
         if (permissions.roleOf(userId, id).isEmpty()) {
             throw new SnippetNotFoundException(id);
         }
         return repository.findById(id).orElseThrow(() -> new SnippetNotFoundException(id));
     }
 
-    private void requireOwner(String userId, UUID id) {
+    public void requireOwner(String userId, UUID id) {
         if (permissions.roleOf(userId, id).orElse(null) != Role.OWNER) {
             throw new NotOwnerException();
         }
