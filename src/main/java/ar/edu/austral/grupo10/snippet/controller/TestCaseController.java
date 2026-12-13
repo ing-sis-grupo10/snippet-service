@@ -4,6 +4,7 @@ import ar.edu.austral.grupo10.snippet.client.TestRunResult;
 import ar.edu.austral.grupo10.snippet.dto.TestCaseRequest;
 import ar.edu.austral.grupo10.snippet.dto.TestCaseResponse;
 import ar.edu.austral.grupo10.snippet.service.TestCaseService;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -40,7 +41,7 @@ public class TestCaseController {
     public TestCaseResponse create(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID snippetId,
-            @RequestBody TestCaseRequest request) {
+            @Valid @RequestBody TestCaseRequest request) {
         return service.create(jwt.getSubject(), snippetId, request);
     }
 
@@ -49,7 +50,7 @@ public class TestCaseController {
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID snippetId,
             @PathVariable UUID testId,
-            @RequestBody TestCaseRequest request) {
+            @Valid @RequestBody TestCaseRequest request) {
         return service.update(jwt.getSubject(), snippetId, testId, request);
     }
 

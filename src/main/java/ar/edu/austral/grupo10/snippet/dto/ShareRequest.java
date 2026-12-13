@@ -1,3 +1,5 @@
 package ar.edu.austral.grupo10.snippet.dto;
 
-public record ShareRequest(String userId) {}
+import jakarta.validation.constraints.NotBlank;
+
+public record ShareRequest(@NotBlank String userId) {}

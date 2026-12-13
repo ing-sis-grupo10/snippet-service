@@ -6,8 +6,9 @@ import ar.edu.austral.grupo10.snippet.dto.ShareRequest;
 import ar.edu.austral.grupo10.snippet.dto.SnippetDetail;
 import ar.edu.austral.grupo10.snippet.dto.SnippetRequest;
 import ar.edu.austral.grupo10.snippet.dto.SnippetSummary;
+import ar.edu.austral.grupo10.snippet.service.BadRequestException;
 import ar.edu.austral.grupo10.snippet.service.SnippetService;
-import java.util.Locale;
+import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -40,7 +41,7 @@ public class SnippetController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public SnippetDetail create(
-            @AuthenticationPrincipal Jwt jwt, @RequestBody SnippetRequest request) {
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody SnippetRequest request) {
         return service.create(jwt.getSubject(), request);
     }
 
@@ -48,7 +49,7 @@ public class SnippetController {
     public SnippetDetail update(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID id,
-            @RequestBody SnippetRequest request) {
+            @Valid @RequestBody SnippetRequest request) {
         return service.update(jwt.getSubject(), id, request);
     }
 
@@ -63,12 +64,7 @@ public class SnippetController {
             @PageableDefault(size = 20, sort = "name", direction = Sort.Direction.ASC)
                     Pageable pageable) {
         return service.list(
-                jwt.getSubject(),
-                Relation.valueOf(relation.toUpperCase(Locale.ROOT)),
-                name,
-                language,
-                valid,
-                pageable);
+                jwt.getSubject(), parseRelation(relation), name, language, valid, pageable);
     }
 
     @GetMapping("/{id}")
@@ -80,7 +76,7 @@ public class SnippetController {
     public SnippetDetail share(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID id,
-            @RequestBody ShareRequest request) {
+            @Valid @RequestBody ShareRequest request) {
         return service.share(jwt.getSubject(), id, request.userId());
     }
 
@@ -88,5 +84,14 @@ public class SnippetController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         service.delete(jwt.getSubject(), id);
+    }
+
+    private static Relation parseRelation(String value) {
+        return switch (value) {
+            case "owned" -> Relation.OWNED;
+            case "shared" -> Relation.SHARED;
+            case "all" -> Relation.ALL;
+            default -> throw new BadRequestException("relation tiene que ser owned, shared o all");
+        };
     }
 }

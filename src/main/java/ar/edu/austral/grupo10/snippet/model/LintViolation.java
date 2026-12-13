@@ -10,7 +10,8 @@ public class LintViolation {
     @Column(nullable = false)
     private String rule;
 
-    @Column(nullable = false, length = 500)
+    // Lo escribe cada lenguaje: no se sabe qué tan largo puede ser.
+    @Column(nullable = false, columnDefinition = "text")
     private String message;
 
     // "line" y "column" son palabras reservadas de SQL.
