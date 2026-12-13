@@ -118,4 +118,22 @@ class ClientsTest {
                 .containsExactly(new UserResponse("auth0|1", "con-rol@snippet.test"));
         server.verify();
     }
+
+    @Test
+    void printScriptClientRunsTests() {
+        PrintScriptClient client = new PrintScriptClient(builder, "http://ps");
+        server.expect(requestTo("http://ps/test"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(
+                        withSuccess(
+                                "{\"passed\":true,\"outputs\":[\"1\"],\"error\":null}",
+                                MediaType.APPLICATION_JSON));
+
+        TestRunResult result =
+                client.runTest("println(1);", "1.1", java.util.List.of(), java.util.List.of("1"));
+
+        assertThat(result.passed()).isTrue();
+        assertThat(result.outputs()).containsExactly("1");
+        server.verify();
+    }
 }

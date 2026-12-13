@@ -14,10 +14,12 @@ import ar.edu.austral.grupo10.snippet.client.AssetClient;
 import ar.edu.austral.grupo10.snippet.client.PermissionClient;
 import ar.edu.austral.grupo10.snippet.client.PrintScriptClient;
 import ar.edu.austral.grupo10.snippet.client.Role;
+import ar.edu.austral.grupo10.snippet.client.TestRunResult;
 import ar.edu.austral.grupo10.snippet.model.Snippet;
 import ar.edu.austral.grupo10.snippet.repository.SnippetRepository;
 import ar.edu.austral.grupo10.snippet.repository.TestCaseRepository;
 import com.jayway.jsonpath.JsonPath;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -138,5 +140,38 @@ class TestCaseControllerTest {
         mvc.perform(delete("/snippets/" + snippetId).with(user(ANA)))
                 .andExpect(status().isNoContent());
         assertThat(testCases.count()).isZero();
+    }
+
+    private String runTest(TestRunResult result) throws Exception {
+        String testId = createTest();
+        when(assets.get(snippetId)).thenReturn("println(\"Hola Juan\");");
+        when(printScript.runTest(
+                        "println(\"Hola Juan\");", "1.1", List.of("Juan"), List.of("Hola Juan")))
+                .thenReturn(result);
+        String runUrl = url() + "/" + testId + "/run";
+        mvc.perform(post(runUrl).with(user(BETO)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.passed").value(result.passed()));
+        return testId;
+    }
+
+    @Test
+    void readerRunsATestAndTheResultIsSaved() throws Exception {
+        runTest(new TestRunResult(true, List.of("Hola Juan"), null));
+        var saved = testCases.findAll().get(0);
+        assertThat(saved.getLastStatus().name()).isEqualTo("PASSED");
+        assertThat(saved.getLastOutputs()).containsExactly("Hola Juan");
+        assertThat(saved.getLastRunAt()).isNotNull();
+    }
+
+    @Test
+    void wrongOutputIsFailedAndExecutionProblemIsError() throws Exception {
+        runTest(new TestRunResult(false, List.of("Chau"), null));
+        assertThat(testCases.findAll().get(0).getLastStatus().name()).isEqualTo("FAILED");
+        testCases.deleteAll();
+
+        runTest(new TestRunResult(false, List.of(), "Faltan inputs"));
+        assertThat(testCases.findAll().get(0).getLastError()).isEqualTo("Faltan inputs");
+        assertThat(testCases.findAll().get(0).getLastStatus().name()).isEqualTo("ERROR");
     }
 }

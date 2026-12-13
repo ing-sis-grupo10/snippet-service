@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -41,6 +42,16 @@ public class TestCase {
     @Column(name = "last_status", nullable = false)
     private TestStatus lastStatus;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "last_outputs")
+    private List<String> lastOutputs;
+
+    @Column(name = "last_error", columnDefinition = "text")
+    private String lastError;
+
+    @Column(name = "last_run_at")
+    private Instant lastRunAt;
+
     protected TestCase() {}
 
     public TestCase(
@@ -55,6 +66,9 @@ public class TestCase {
         this.inputs = inputs;
         this.expectedOutputs = expectedOutputs;
         this.lastStatus = TestStatus.NOT_RUN;
+        this.lastOutputs = null;
+        this.lastError = null;
+        this.lastRunAt = null;
     }
 
     public UUID getId() {
@@ -79,5 +93,29 @@ public class TestCase {
 
     public TestStatus getLastStatus() {
         return lastStatus;
+    }
+
+    // ERROR: no se pudo ejecutar. FAILED: se ejecutó pero imprimió otra cosa.
+    public void recordRun(boolean passed, List<String> outputs, String error) {
+        if (error != null) {
+            this.lastStatus = TestStatus.ERROR;
+        } else {
+            this.lastStatus = passed ? TestStatus.PASSED : TestStatus.FAILED;
+        }
+        this.lastOutputs = outputs;
+        this.lastError = error;
+        this.lastRunAt = Instant.now();
+    }
+
+    public List<String> getLastOutputs() {
+        return lastOutputs;
+    }
+
+    public String getLastError() {
+        return lastError;
+    }
+
+    public Instant getLastRunAt() {
+        return lastRunAt;
     }
 }

@@ -1,5 +1,8 @@
 package ar.edu.austral.grupo10.snippet.service;
 
+import ar.edu.austral.grupo10.snippet.client.AssetClient;
+import ar.edu.austral.grupo10.snippet.client.PrintScriptClient;
+import ar.edu.austral.grupo10.snippet.client.TestRunResult;
 import ar.edu.austral.grupo10.snippet.dto.TestCaseRequest;
 import ar.edu.austral.grupo10.snippet.dto.TestCaseResponse;
 import ar.edu.austral.grupo10.snippet.model.Snippet;
@@ -17,10 +20,18 @@ public class TestCaseService {
 
     private final SnippetService snippets;
     private final TestCaseRepository testCases;
+    private final AssetClient assets;
+    private final PrintScriptClient printScript;
 
-    public TestCaseService(SnippetService snippets, TestCaseRepository testCases) {
+    public TestCaseService(
+            SnippetService snippets,
+            TestCaseRepository testCases,
+            AssetClient assets,
+            PrintScriptClient printScript) {
         this.snippets = snippets;
         this.testCases = testCases;
+        this.assets = assets;
+        this.printScript = printScript;
     }
 
     @Transactional(readOnly = true)
@@ -58,6 +69,21 @@ public class TestCaseService {
     public void delete(String userId, UUID snippetId, UUID testId) {
         findOwned(userId, snippetId);
         testCases.delete(find(snippetId, testId));
+    }
+
+    // #9: correr un test alcanza con tener acceso al snippet.
+    @Transactional
+    public TestRunResult run(String userId, UUID snippetId, UUID testId) {
+        Snippet snippet = snippets.findAccessible(userId, snippetId);
+        TestCase testCase = find(snippetId, testId);
+        TestRunResult result =
+                printScript.runTest(
+                        assets.get(snippetId),
+                        snippet.getVersion(),
+                        testCase.getInputs(),
+                        testCase.getExpectedOutputs());
+        testCase.recordRun(result.passed(), result.outputs(), result.error());
+        return result;
     }
 
     private Snippet findOwned(String userId, UUID snippetId) {

@@ -1,5 +1,6 @@
 package ar.edu.austral.grupo10.snippet.controller;
 
+import ar.edu.austral.grupo10.snippet.client.TestRunResult;
 import ar.edu.austral.grupo10.snippet.dto.TestCaseRequest;
 import ar.edu.austral.grupo10.snippet.dto.TestCaseResponse;
 import ar.edu.austral.grupo10.snippet.service.TestCaseService;
@@ -59,5 +60,13 @@ public class TestCaseController {
             @PathVariable UUID snippetId,
             @PathVariable UUID testId) {
         service.delete(jwt.getSubject(), snippetId, testId);
+    }
+
+    @PostMapping("/{testId}/run")
+    public TestRunResult run(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID snippetId,
+            @PathVariable UUID testId) {
+        return service.run(jwt.getSubject(), snippetId, testId);
     }
 }

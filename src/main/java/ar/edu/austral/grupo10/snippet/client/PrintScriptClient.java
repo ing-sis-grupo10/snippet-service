@@ -49,6 +49,20 @@ public class PrintScriptClient {
         return response == null ? List.of() : response.violations();
     }
 
+    public TestRunResult runTest(
+            String content, String version, List<String> inputs, List<String> expectedOutputs) {
+        return client.post()
+                .uri("/test")
+                .body(
+                        Map.of(
+                                "content", content,
+                                "version", version,
+                                "inputs", inputs,
+                                "expectedOutputs", expectedOutputs))
+                .retrieve()
+                .body(TestRunResult.class);
+    }
+
     private record ErrorsResponse(List<Diagnostic> errors) {}
 
     // "violations" es el nombre del campo en la respuesta de printscript-service: tiene que
