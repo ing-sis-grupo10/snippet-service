@@ -1,1 +1,57 @@
 # snippet-service
+
+Servicio principal de Snippet Searcher y el único público (detrás de nginx, bajo `/api`). Coordina cada
+operación sobre los snippets y guarda sus datos, su estado y sus tests. Lo demás se lo pide a otros servicios:
+
+| Servicio | Para qué |
+|---|---|
+| Auth0 | Identificar al usuario: cada pedido trae un JWT y el usuario es su `sub` |
+| permission-service | Saber qué rol tiene el usuario sobre un snippet (`OWNER` o `READ`) y buscar usuarios |
+| asset-service | Guardar el código de los snippets |
+| Servicio de lenguaje (printscript-service) | Validar, lintear y testear el código |
+
+Los endpoints están en `snippet-searcher-infra/docs/contracts.md`.
+
+## Requisitos
+
+- Java 21
+- Docker, para levantar la base y los demás servicios con el `docker-compose.dev.yml` de
+  [snippet-searcher-infra](https://github.com/ing-sis-grupo10/snippet-searcher-infra)
+
+## Uso
+
+```sh
+./gradlew build     # compila, corre los chequeos e instala el hook de pre-commit
+./gradlew check     # tests + Spotless + Checkstyle + SpotBugs + cobertura (mínimo 80%)
+```
+
+Los tests usan una base H2 en memoria y simulan los demás servicios: no hace falta levantar nada.
+
+## Configuración
+
+| Variable | Qué es | Por defecto |
+|---|---|---|
+| `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | Base PostgreSQL | — |
+| `AUTH0_DOMAIN` | Dominio de Auth0 que emite los tokens | — |
+| `AUTH0_AUDIENCE` | Identificador de la API en Auth0 | — |
+| `PERMISSION_SERVICE_URL` | URL de permission-service | `http://localhost:8081` |
+| `PRINTSCRIPT_SERVICE_URL` | URL de printscript-service | `http://localhost:8083` |
+| `ASSET_SERVICE_URL` | URL de asset-service | `http://localhost:8084/v1/asset` |
+
+## Calidad
+
+| Herramienta | Qué hace |
+|---|---|
+| Spotless | Formato (Google Java Format, estilo AOSP) |
+| Checkstyle | Convenciones de nombres, imports y estilo |
+| SpotBugs | Bugs comunes por análisis estático |
+| JaCoCo | Cobertura mínima del 80% |
+| Hook de pre-commit | Antes de cada commit corre `spotlessCheck`, Checkstyle y los tests. Se instala con `./gradlew build` |
+
+## CI/CD
+
+| Workflow | Cuándo | Qué hace |
+|---|---|---|
+| `ci.yml` | En cada pull request | `./gradlew check` |
+| `dev_ci_cd.yml` | Push a `dev` | Build, publica `ghcr.io/ing-sis-grupo10/snippet-service:dev` y actualiza el servicio en la VM de dev |
+| `prod_ci_cd.yml` | Push a `prod` | Lo mismo con el tag `:prod` en la VM de prod |
