@@ -1,0 +1,12 @@
+{
+  "requests": [
+    {
+      "method": "POST",
+      "path": "/snippets/{snippetId}/share",
+      "user": "beto",
+      "body": {
+        "userId": "auth0|carla"
+      }
+    }
+  ]
+}

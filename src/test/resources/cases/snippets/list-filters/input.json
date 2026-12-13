@@ -1,0 +1,14 @@
+{
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/snippets?relation=owned",
+      "user": "ana"
+    },
+    {
+      "method": "GET",
+      "path": "/snippets?relation=owned&name=HOL&language=printscript&valid=false",
+      "user": "ana"
+    }
+  ]
+}

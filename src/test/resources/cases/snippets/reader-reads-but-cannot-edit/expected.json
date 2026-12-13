@@ -1,0 +1,12 @@
+[
+  {
+    "status": 200,
+    "body": {
+      "role": "READ",
+      "content": "println(1);"
+    }
+  },
+  {
+    "status": 403
+  }
+]
