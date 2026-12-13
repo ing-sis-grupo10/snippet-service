@@ -9,7 +9,6 @@ import ar.edu.austral.grupo10.snippet.model.Snippet;
 import ar.edu.austral.grupo10.snippet.model.TestCase;
 import ar.edu.austral.grupo10.snippet.repository.SnippetRepository;
 import ar.edu.austral.grupo10.snippet.repository.TestCaseRepository;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -51,28 +50,19 @@ public class TestCaseService {
 
     public TestCaseResponse create(String userId, UUID snippetId, TestCaseRequest request) {
         access.requireOwner(userId, snippetId);
-        requireName(request);
         Snippet snippet = findSnippet(snippetId);
         TestCase testCase =
-                new TestCase(
-                        snippet,
-                        request.name(),
-                        copy(request.inputs()),
-                        copy(request.expectedOutputs()));
+                new TestCase(snippet, request.name(), request.inputs(), request.expectedOutputs());
         return TestCaseResponse.from(testCases.save(testCase));
     }
 
     public TestCaseResponse update(
             String userId, UUID snippetId, UUID testId, TestCaseRequest request) {
         access.requireOwner(userId, snippetId);
-        requireName(request);
         return transaction.execute(
                 status -> {
                     TestCase testCase = find(snippetId, testId);
-                    testCase.update(
-                            request.name(),
-                            copy(request.inputs()),
-                            copy(request.expectedOutputs()));
+                    testCase.update(request.name(), request.inputs(), request.expectedOutputs());
                     return TestCaseResponse.from(testCase);
                 });
     }
@@ -118,15 +108,5 @@ public class TestCaseService {
         return testCases
                 .findByIdAndSnippetId(testId, snippetId)
                 .orElseThrow(() -> new TestCaseNotFoundException(testId));
-    }
-
-    private static void requireName(TestCaseRequest request) {
-        if (request.name() == null || request.name().isBlank()) {
-            throw new IllegalArgumentException("Falta el campo name");
-        }
-    }
-
-    private static List<String> copy(List<String> values) {
-        return values == null ? new ArrayList<>() : new ArrayList<>(values);
     }
 }

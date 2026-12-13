@@ -15,12 +15,16 @@ import ar.edu.austral.grupo10.snippet.model.Snippet;
 import ar.edu.austral.grupo10.snippet.repository.SnippetRepository;
 import ar.edu.austral.grupo10.snippet.repository.SnippetSpecifications;
 import ar.edu.austral.grupo10.snippet.repository.TestCaseRepository;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -37,6 +41,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class SnippetService {
 
     private static final Logger LOG = LoggerFactory.getLogger(SnippetService.class);
+
+    private static final Map<String, String> SORT_FIELDS =
+            Map.of("name", "name", "language", "language", "valid", "lintStatus");
 
     private final SnippetRepository repository;
     private final TestCaseRepository testCases;
@@ -65,7 +72,6 @@ public class SnippetService {
 
     // #1 y #3
     public SnippetDetail create(String userId, SnippetRequest request) {
-        requireFields(request);
         LanguageClient language = languages.get(request.language());
         List<LintViolation> violations = check(language, request);
 
@@ -104,7 +110,6 @@ public class SnippetService {
     // anterior, con sus datos y su linteo.
     public SnippetDetail update(String userId, UUID id, SnippetRequest request) {
         access.requireOwner(userId, id);
-        requireFields(request);
         Snippet current = find(id);
         // El lenguaje es opcional al editar: si no viene, queda el que tenía.
         LanguageClient language =
@@ -141,15 +146,14 @@ public class SnippetService {
             String language,
             Boolean valid,
             Pageable pageable) {
+        Pageable sorted = translateSort(pageable);
         List<UUID> ids = permissions.snippetIds(userId, relation);
         if (ids.isEmpty()) {
-            return PageResponse.from(Page.empty(pageable));
+            return PageResponse.from(Page.empty(sorted));
         }
         Page<SnippetSummary> page =
                 repository
-                        .findAll(
-                                SnippetSpecifications.matching(ids, name, language, valid),
-                                pageable)
+                        .findAll(SnippetSpecifications.matching(ids, name, language, valid), sorted)
                         .map(SnippetSummary::from);
         return PageResponse.from(page);
     }
@@ -164,9 +168,8 @@ public class SnippetService {
     // #7: solo el owner comparte; el otro usuario recibe permiso de lectura.
     public SnippetDetail share(String userId, UUID id, String targetUserId) {
         access.requireOwner(userId, id);
-        requireText(targetUserId, "userId");
         if (targetUserId.equals(userId)) {
-            throw new IllegalArgumentException("No podés compartir un snippet con vos mismo");
+            throw new BadRequestException("No podés compartir un snippet con vos mismo");
         }
         Snippet snippet = find(id);
         SnippetDetail detail =
@@ -211,15 +214,19 @@ public class SnippetService {
         }
     }
 
-    private static void requireFields(SnippetRequest request) {
-        requireText(request.name(), "name");
-        requireText(request.version(), "version");
-        requireText(request.content(), "content");
-    }
-
-    private static void requireText(String value, String field) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("Falta el campo " + field);
+    // Pasa los campos de la API a los de la entidad. Termina siempre en el id: sin un desempate,
+    // dos
+    // snippets con el mismo nombre podrían repetirse o faltar al cambiar de página.
+    private static Pageable translateSort(Pageable pageable) {
+        List<Sort.Order> orders = new ArrayList<>();
+        for (Sort.Order order : pageable.getSort()) {
+            String field = SORT_FIELDS.get(order.getProperty());
+            if (field == null) {
+                throw new BadRequestException("No se puede ordenar por " + order.getProperty());
+            }
+            orders.add(new Sort.Order(order.getDirection(), field));
         }
+        orders.add(Sort.Order.asc("id"));
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(orders));
     }
 }

@@ -12,6 +12,10 @@ spring:
     clients:
       connect-timeout: 2s
       read-timeout: 10s
+  # Los mensajes de validación, siempre en español.
+  web:
+    locale: es
+    locale-resolver: fixed
   security:
     oauth2:
       resourceserver:
@@ -30,3 +34,12 @@ services:
 languages:
   printscript:
     url: ${PRINTSCRIPT_SERVICE_URL:http://localhost:8083}
+
+# nginx recibe HTTPS y nos habla por HTTP: con esto se usa el protocolo original. Sin esto, la UI en
+# el mismo dominio parecería venir de otro y CORS la rechazaría.
+server:
+  forward-headers-strategy: native
+
+# Solo hace falta para una UI en otro dominio, como la que corre en local. Separados por coma.
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}

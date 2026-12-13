@@ -37,6 +37,7 @@ Los tests usan una base H2 en memoria y simulan los demás servicios: no hace fa
 | `PERMISSION_SERVICE_URL` | URL de permission-service | `http://localhost:8081` |
 | `PRINTSCRIPT_SERVICE_URL` | URL de printscript-service | `http://localhost:8083` |
 | `ASSET_SERVICE_URL` | URL de asset-service | `http://localhost:8084/v1/asset` |
+| `CORS_ALLOWED_ORIGINS` | Páginas de **otro** dominio que pueden usar la API, separadas por coma. La UI en el mismo dominio no la necesita | `http://localhost:5173` |
 
 ### Operaciones que tocan varios servicios
 
