@@ -1,9 +1,11 @@
 package ar.edu.austral.grupo10.snippet;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -263,5 +265,34 @@ class SnippetControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].email").value("beto@snippet.test"));
+    }
+
+    @Test
+    void failedCreationLeavesNothingBehind() {
+        doThrow(new IllegalStateException("permission caido"))
+                .when(permissions)
+                .grant(anyString(), any(UUID.class), any(Role.class));
+
+        assertThatThrownBy(() -> mvc.perform(json(post("/snippets")).with(user(ANA))))
+                .hasRootCauseMessage("permission caido");
+
+        assertThat(repository.count()).isZero();
+        verify(assets).delete(any(UUID.class));
+        verify(permissions).deleteBySnippet(any(UUID.class));
+    }
+
+    @Test
+    void failedCleanupDoesNotHideTheOriginalError() {
+        doThrow(new IllegalStateException("permission caido"))
+                .when(permissions)
+                .grant(anyString(), any(UUID.class), any(Role.class));
+        doThrow(new IllegalStateException("tampoco se pudo limpiar"))
+                .when(permissions)
+                .deleteBySnippet(any(UUID.class));
+
+        assertThatThrownBy(() -> mvc.perform(json(post("/snippets")).with(user(ANA))))
+                .hasRootCauseMessage("permission caido");
+
+        verify(assets).delete(any(UUID.class));
     }
 }
