@@ -10,7 +10,6 @@ import ar.edu.austral.grupo10.snippet.dto.PageResponse;
 import ar.edu.austral.grupo10.snippet.dto.SnippetDetail;
 import ar.edu.austral.grupo10.snippet.dto.SnippetRequest;
 import ar.edu.austral.grupo10.snippet.dto.SnippetSummary;
-import ar.edu.austral.grupo10.snippet.dto.UserResponse;
 import ar.edu.austral.grupo10.snippet.model.LintViolation;
 import ar.edu.austral.grupo10.snippet.model.Snippet;
 import ar.edu.austral.grupo10.snippet.repository.SnippetRepository;
@@ -18,99 +17,123 @@ import ar.edu.austral.grupo10.snippet.repository.SnippetSpecifications;
 import ar.edu.austral.grupo10.snippet.repository.TestCaseRepository;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
+// Un snippet está repartido en tres servicios: los datos acá, el código en asset-service y los
+// permisos en permission-service. No hay una transacción que abarque a los tres, así que cada
+// operación sigue el mismo orden:
+//   1. Preguntar: permisos, validación y linteo. No guarda nada.
+//   2. Preparar: lo que va en otros servicios. Todavía no lo ve nadie.
+//   3. Confirmar: una transacción corta en nuestra base, que decide todo de una vez.
+// Si se corta antes de confirmar no pasó nada: a lo sumo sobra un archivo o un permiso que nadie
+// ve.
+// Nunca se llama a otro servicio con la transacción abierta: si tarda, retendría una conexión.
 @Service
 public class SnippetService {
 
+    private static final Logger LOG = LoggerFactory.getLogger(SnippetService.class);
+
     private final SnippetRepository repository;
+    private final TestCaseRepository testCases;
+    private final TransactionTemplate transaction;
+    private final SnippetAccess access;
     private final AssetClient assets;
     private final PermissionClient permissions;
     private final Languages languages;
-    private final TestCaseRepository testCases;
 
     public SnippetService(
             SnippetRepository repository,
+            TestCaseRepository testCases,
+            TransactionTemplate transaction,
+            SnippetAccess access,
             AssetClient assets,
             PermissionClient permissions,
-            Languages languages,
-            TestCaseRepository testCases) {
+            Languages languages) {
         this.repository = repository;
+        this.testCases = testCases;
+        this.transaction = transaction;
+        this.access = access;
         this.assets = assets;
         this.permissions = permissions;
         this.languages = languages;
-        this.testCases = testCases;
     }
 
-    // #1 y #3: valida, guarda los datos acá, el contenido en el asset-service y el permiso OWNER.
-    @Transactional
+    // #1 y #3
     public SnippetDetail create(String userId, SnippetRequest request) {
-        requireText(request.name(), "name");
-        requireText(request.version(), "version");
-        requireText(request.content(), "content");
+        requireFields(request);
         LanguageClient language = languages.get(request.language());
-        language.validate(request.content(), request.version());
+        List<LintViolation> violations = check(language, request);
+
+        UUID id = UUID.randomUUID();
+        UUID contentId = UUID.randomUUID();
+        prepare(userId, id, contentId, request.content());
 
         Snippet snippet =
-                repository.save(
-                        new Snippet(
-                                userId,
-                                request.name(),
-                                request.description(),
-                                language.language(),
-                                request.version()));
+                new Snippet(
+                        id,
+                        contentId,
+                        userId,
+                        request.name(),
+                        request.description(),
+                        language.language(),
+                        request.version());
+        snippet.startLint();
+        snippet.finishLint(violations);
+        // save ya es una transacción. Si falla no se limpia: no se sabe si la base llegó a
+        // confirmar, y borrar el código de un snippet que existe es peor que dejar uno de más.
+        return SnippetDetail.from(repository.save(snippet), request.content(), Role.OWNER);
+    }
+
+    private void prepare(String userId, UUID id, UUID contentId, String content) {
         try {
-            assets.put(snippet.getId(), request.content());
-            permissions.grant(userId, snippet.getId(), Role.OWNER);
-            lint(snippet, language, request.content());
+            assets.put(contentId, content);
+            permissions.grant(userId, id, Role.OWNER);
         } catch (RuntimeException e) {
-            cleanUp(snippet.getId(), e);
+            tryToDelete(() -> permissions.deleteBySnippet(id));
+            tryToDelete(() -> assets.delete(contentId));
             throw e;
         }
-        return SnippetDetail.from(snippet, request.content(), Role.OWNER);
     }
 
-    // La transacción solo deshace nuestra base: lo guardado en otros servicios se borra a mano.
-    private void cleanUp(UUID id, RuntimeException cause) {
-        tryUndo(() -> permissions.deleteBySnippet(id), cause);
-        tryUndo(() -> assets.delete(id), cause);
-    }
-
-    // Si la limpieza también falla, no puede tapar el error original.
-    private static void tryUndo(Runnable undo, RuntimeException cause) {
-        try {
-            undo.run();
-        } catch (RuntimeException undoError) {
-            cause.addSuppressed(undoError);
-        }
-    }
-
-    // #2 y #4: solo el owner.
-    @Transactional
+    // #2 y #4: solo el owner. El código nuevo va en otro archivo: hasta confirmar sigue vigente el
+    // anterior, con sus datos y su linteo.
     public SnippetDetail update(String userId, UUID id, SnippetRequest request) {
-        Snippet snippet = findAccessible(userId, id);
-        requireOwner(userId, id);
-        requireText(request.name(), "name");
-        requireText(request.version(), "version");
-        requireText(request.content(), "content");
+        access.requireOwner(userId, id);
+        requireFields(request);
+        Snippet current = find(id);
         // El lenguaje es opcional al editar: si no viene, queda el que tenía.
         LanguageClient language =
                 languages.get(
-                        request.language() == null ? snippet.getLanguage() : request.language());
-        language.validate(request.content(), request.version());
+                        request.language() == null ? current.getLanguage() : request.language());
+        List<LintViolation> violations = check(language, request);
 
-        snippet.update(
-                request.name(), request.description(), language.language(), request.version());
-        assets.put(id, request.content());
-        lint(snippet, language, request.content());
-        return SnippetDetail.from(snippet, request.content(), Role.OWNER);
+        UUID contentId = UUID.randomUUID();
+        assets.put(contentId, request.content());
+
+        Snippet updated =
+                transaction.execute(
+                        status -> {
+                            Snippet snippet = find(id);
+                            snippet.update(
+                                    contentId,
+                                    request.name(),
+                                    request.description(),
+                                    language.language(),
+                                    request.version());
+                            snippet.startLint();
+                            snippet.finishLint(violations);
+                            return snippet;
+                        });
+        tryToDelete(() -> assets.delete(current.getContentId()));
+        return SnippetDetail.from(updated, request.content(), Role.OWNER);
     }
 
     // #5: los IDs accesibles salen de permission-service; los filtros y el orden, de esta base.
-    @Transactional(readOnly = true)
     public PageResponse<SnippetSummary> list(
             String userId,
             Relation relation,
@@ -132,65 +155,66 @@ public class SnippetService {
     }
 
     // #6: OWNER o READ.
-    @Transactional(readOnly = true)
     public SnippetDetail get(String userId, UUID id) {
-        Snippet snippet = findAccessible(userId, id);
-        Role role = permissions.roleOf(userId, id).orElseThrow();
-        return SnippetDetail.from(snippet, assets.get(id), role);
+        Role role = access.requireRole(userId, id);
+        Snippet snippet = find(id);
+        return SnippetDetail.from(snippet, assets.get(snippet.getContentId()), role);
     }
 
     // #7: solo el owner comparte; el otro usuario recibe permiso de lectura.
-    @Transactional(readOnly = true)
     public SnippetDetail share(String userId, UUID id, String targetUserId) {
-        Snippet snippet = findAccessible(userId, id);
-        requireOwner(userId, id);
+        access.requireOwner(userId, id);
         requireText(targetUserId, "userId");
         if (targetUserId.equals(userId)) {
             throw new IllegalArgumentException("No podés compartir un snippet con vos mismo");
         }
+        Snippet snippet = find(id);
+        SnippetDetail detail =
+                SnippetDetail.from(snippet, assets.get(snippet.getContentId()), Role.OWNER);
+        // Acá lo que confirma es el permiso: va último.
         permissions.grant(targetUserId, id, Role.READ);
-        return SnippetDetail.from(snippet, assets.get(id), Role.OWNER);
+        return detail;
     }
 
-    // Para el buscador de "compartir": no tiene sentido ofrecerse a uno mismo.
-    public List<UserResponse> searchUsers(String userId, String search) {
-        return permissions.searchUsers(search).stream()
-                .filter(user -> !user.id().equals(userId))
-                .toList();
-    }
-
-    @Transactional
+    // Primero la fila: desde ahí el snippet no existe, aunque falle el resto.
     public void delete(String userId, UUID id) {
-        Snippet snippet = findAccessible(userId, id);
-        requireOwner(userId, id);
-        assets.delete(id);
-        permissions.deleteBySnippet(id);
-        testCases.deleteBySnippetId(id);
-        repository.delete(snippet);
+        access.requireOwner(userId, id);
+        Snippet snippet = find(id);
+        transaction.executeWithoutResult(
+                status -> {
+                    testCases.deleteBySnippetId(id);
+                    repository.deleteById(id);
+                });
+        tryToDelete(() -> permissions.deleteBySnippet(id));
+        tryToDelete(() -> assets.delete(snippet.getContentId()));
     }
 
-    // Si no existe o el usuario no tiene ningún permiso, para él "no existe".
-    public Snippet findAccessible(String userId, UUID id) {
-        if (permissions.roleOf(userId, id).isEmpty()) {
-            throw new SnippetNotFoundException(id);
-        }
+    private Snippet find(UUID id) {
         return repository.findById(id).orElseThrow(() -> new SnippetNotFoundException(id));
     }
 
-    public void requireOwner(String userId, UUID id) {
-        if (permissions.roleOf(userId, id).orElse(null) != Role.OWNER) {
-            throw new NotOwnerException();
+    // Valida el código y devuelve lo que encontró el linter. Por ahora el linteo es sincrónico; con
+    // Redis Streams (#15) pasa a segundo plano.
+    private static List<LintViolation> check(LanguageClient language, SnippetRequest request) {
+        language.validate(request.content(), request.version());
+        return language.lint(request.content(), request.version()).stream()
+                .map(d -> new LintViolation(d.rule(), d.message(), d.line(), d.column()))
+                .toList();
+    }
+
+    // Solo para lo que ya nadie usa: si no se puede borrar, sobra, pero no rompe nada.
+    private static void tryToDelete(Runnable delete) {
+        try {
+            delete.run();
+        } catch (RuntimeException e) {
+            LOG.warn("No se pudo borrar algo que ya no se usa", e);
         }
     }
 
-    // Por ahora el linteo es sincrónico; con Redis Streams (#15) pasa a segundo plano.
-    private static void lint(Snippet snippet, LanguageClient language, String content) {
-        snippet.startLint();
-        List<LintViolation> violations =
-                language.lint(content, snippet.getVersion()).stream()
-                        .map(d -> new LintViolation(d.rule(), d.message(), d.line(), d.column()))
-                        .toList();
-        snippet.finishLint(violations);
+    private static void requireFields(SnippetRequest request) {
+        requireText(request.name(), "name");
+        requireText(request.version(), "version");
+        requireText(request.content(), "content");
     }
 
     private static void requireText(String value, String field) {

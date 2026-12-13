@@ -6,10 +6,12 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-// Guarda el contenido de los snippets en el asset-service de la cátedra.
+// Guarda el código en el asset-service de la cátedra. Un contenido nunca se pisa: cada versión del
+// código tiene su propio contentId, y el snippet dice cuál es el vigente.
 @Component
 public class AssetClient {
 
+    private static final String SERVICE = "archivos";
     private static final String CONTAINER = "snippets";
 
     private final RestClient client;
@@ -18,26 +20,35 @@ public class AssetClient {
         this.client = builder.baseUrl(url).build();
     }
 
-    public void put(UUID snippetId, String content) {
-        client.put()
-                .uri("/{container}/{key}", CONTAINER, snippetId)
-                .contentType(MediaType.TEXT_PLAIN)
-                .body(content)
-                .retrieve()
-                .toBodilessEntity();
+    public void put(UUID contentId, String content) {
+        ServiceCall.call(
+                SERVICE,
+                () ->
+                        client.put()
+                                .uri("/{container}/{key}", CONTAINER, contentId)
+                                .contentType(MediaType.TEXT_PLAIN)
+                                .body(content)
+                                .retrieve()
+                                .toBodilessEntity());
     }
 
-    public String get(UUID snippetId) {
-        return client.get()
-                .uri("/{container}/{key}", CONTAINER, snippetId)
-                .retrieve()
-                .body(String.class);
+    public String get(UUID contentId) {
+        return ServiceCall.call(
+                SERVICE,
+                () ->
+                        client.get()
+                                .uri("/{container}/{key}", CONTAINER, contentId)
+                                .retrieve()
+                                .body(String.class));
     }
 
-    public void delete(UUID snippetId) {
-        client.delete()
-                .uri("/{container}/{key}", CONTAINER, snippetId)
-                .retrieve()
-                .toBodilessEntity();
+    public void delete(UUID contentId) {
+        ServiceCall.call(
+                SERVICE,
+                () ->
+                        client.delete()
+                                .uri("/{container}/{key}", CONTAINER, contentId)
+                                .retrieve()
+                                .toBodilessEntity());
     }
 }

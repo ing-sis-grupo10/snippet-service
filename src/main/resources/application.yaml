@@ -4,6 +4,14 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
+    # Prendido, cada pedido retiene una conexión a la base hasta terminar de responder.
+    open-in-view: false
+  # Para todas las llamadas a otros servicios: si uno se cuelga, no se lo espera para siempre.
+  # read-timeout tiene que superar el límite de ejecución de los lenguajes (5 segundos).
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 10s
   security:
     oauth2:
       resourceserver:

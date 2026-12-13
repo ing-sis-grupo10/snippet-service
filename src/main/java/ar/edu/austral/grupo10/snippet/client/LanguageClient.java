@@ -58,12 +58,8 @@ public class LanguageClient {
     }
 
     private <T> T call(RequestHeadersSpec<?> request, Class<T> type) {
-        try {
-            return request.exchange((sent, response) -> read(response, type));
-        } catch (RestClientException e) {
-            // No se pudo conectar, o la respuesta no se entiende.
-            throw new ServiceUnavailableException(language, e);
-        }
+        return ServiceCall.call(
+                language, () -> request.exchange((sent, response) -> read(response, type)));
     }
 
     private <T> T read(ConvertibleClientHttpResponse response, Class<T> type) throws IOException {

@@ -6,12 +6,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
 @Component
 public class PermissionClient {
+
+    private static final String SERVICE = "permisos";
 
     private final RestClient client;
 
@@ -21,55 +23,86 @@ public class PermissionClient {
     }
 
     public void grant(String userId, UUID snippetId, Role role) {
-        client.post()
-                .uri("/permissions")
-                .body(Map.of("userId", userId, "snippetId", snippetId, "role", role))
-                .retrieve()
-                .toBodilessEntity();
+        ServiceCall.call(
+                SERVICE,
+                () ->
+                        client.post()
+                                .uri("/permissions")
+                                .body(
+                                        Map.of(
+                                                "userId",
+                                                userId,
+                                                "snippetId",
+                                                snippetId,
+                                                "role",
+                                                role))
+                                .retrieve()
+                                .toBodilessEntity());
     }
 
     // Vacío si el usuario no tiene ningún permiso sobre el snippet (permission-service da 404).
     public Optional<Role> roleOf(String userId, UUID snippetId) {
-        return client.get()
-                .uri(
-                        uri ->
-                                uri.path("/permissions/check")
-                                        .queryParam("userId", userId)
-                                        .queryParam("snippetId", snippetId)
-                                        .build())
-                .exchange(
-                        (request, response) -> {
-                            if (response.getStatusCode().isSameCodeAs(HttpStatus.NOT_FOUND)) {
-                                return Optional.<Role>empty();
-                            }
-                            return Optional.of(response.bodyTo(RoleResponse.class).role());
-                        });
+        return ServiceCall.call(SERVICE, () -> findRole(userId, snippetId));
+    }
+
+    private Optional<Role> findRole(String userId, UUID snippetId) {
+        try {
+            RoleResponse response =
+                    client.get()
+                            .uri(
+                                    uri ->
+                                            uri.path("/permissions/check")
+                                                    .queryParam("userId", userId)
+                                                    .queryParam("snippetId", snippetId)
+                                                    .build())
+                            .retrieve()
+                            .body(RoleResponse.class);
+            return Optional.ofNullable(response).map(RoleResponse::role);
+        } catch (HttpClientErrorException.NotFound e) {
+            return Optional.empty();
+        }
     }
 
     public List<UUID> snippetIds(String userId, Relation relation) {
         UUID[] ids =
-                client.get()
-                        .uri(
-                                uri ->
-                                        uri.path("/permissions/snippets")
-                                                .queryParam("userId", userId)
-                                                .queryParam("relation", relation)
-                                                .build())
-                        .retrieve()
-                        .body(UUID[].class);
+                ServiceCall.call(
+                        SERVICE,
+                        () ->
+                                client.get()
+                                        .uri(
+                                                uri ->
+                                                        uri.path("/permissions/snippets")
+                                                                .queryParam("userId", userId)
+                                                                .queryParam("relation", relation)
+                                                                .build())
+                                        .retrieve()
+                                        .body(UUID[].class));
         return ids == null ? List.of() : List.of(ids);
     }
 
     public void deleteBySnippet(UUID snippetId) {
-        client.delete().uri("/permissions/snippets/{id}", snippetId).retrieve().toBodilessEntity();
+        ServiceCall.call(
+                SERVICE,
+                () ->
+                        client.delete()
+                                .uri("/permissions/snippets/{id}", snippetId)
+                                .retrieve()
+                                .toBodilessEntity());
     }
 
     public List<UserResponse> searchUsers(String search) {
         UserResponse[] users =
-                client.get()
-                        .uri(uri -> uri.path("/users").queryParam("search", search).build())
-                        .retrieve()
-                        .body(UserResponse[].class);
+                ServiceCall.call(
+                        SERVICE,
+                        () ->
+                                client.get()
+                                        .uri(
+                                                uri ->
+                                                        uri.path("/users")
+                                                                .queryParam("search", search)
+                                                                .build())
+                                        .retrieve()
+                                        .body(UserResponse[].class));
         return users == null ? List.of() : List.of(users);
     }
 

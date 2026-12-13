@@ -6,7 +6,6 @@ import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import java.time.Instant;
@@ -18,7 +17,12 @@ import java.util.UUID;
 @Entity
 public class Snippet {
 
-    @Id @GeneratedValue private UUID id;
+    // No lo genera la base: hace falta antes de guardar la fila, para crear el permiso.
+    @Id private UUID id;
+
+    // El archivo con el código vigente en asset-service. Al editar cambia por uno nuevo.
+    @Column(name = "content_id", nullable = false)
+    private UUID contentId;
 
     // El "sub" del JWT de quien lo creó.
     @Column(name = "owner_id", nullable = false)
@@ -63,7 +67,15 @@ public class Snippet {
     protected Snippet() {}
 
     public Snippet(
-            String ownerId, String name, String description, String language, String version) {
+            UUID id,
+            UUID contentId,
+            String ownerId,
+            String name,
+            String description,
+            String language,
+            String version) {
+        this.id = id;
+        this.contentId = contentId;
         this.ownerId = ownerId;
         this.name = name;
         this.description = description;
@@ -75,7 +87,9 @@ public class Snippet {
         this.updatedAt = this.createdAt;
     }
 
-    public void update(String name, String description, String language, String version) {
+    public void update(
+            UUID contentId, String name, String description, String language, String version) {
+        this.contentId = contentId;
         this.name = name;
         this.description = description;
         this.language = language;
@@ -98,6 +112,10 @@ public class Snippet {
 
     public UUID getId() {
         return id;
+    }
+
+    public UUID getContentId() {
+        return contentId;
     }
 
     public String getOwnerId() {
