@@ -1,0 +1,8 @@
+# Los tests usan H2 en memoria, con las tablas que arma Hibernate. Las migraciones se prueban contra
+# un PostgreSQL real en MigrationsTest.
+spring:
+  flyway:
+    enabled: false
+  jpa:
+    hibernate:
+      ddl-auto: create-drop

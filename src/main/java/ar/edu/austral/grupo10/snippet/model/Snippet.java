@@ -8,6 +8,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderBy;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -56,6 +57,7 @@ public class Snippet {
 
     @ElementCollection
     @CollectionTable(name = "lint_violation", joinColumns = @JoinColumn(name = "snippet_id"))
+    @OrderBy("line, column")
     private List<LintViolation> violations = new ArrayList<>();
 
     @Column(name = "created_at", nullable = false)
