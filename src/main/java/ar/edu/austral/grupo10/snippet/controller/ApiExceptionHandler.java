@@ -4,6 +4,7 @@ import ar.edu.austral.grupo10.snippet.client.Diagnostic;
 import ar.edu.austral.grupo10.snippet.service.InvalidSnippetException;
 import ar.edu.austral.grupo10.snippet.service.NotOwnerException;
 import ar.edu.austral.grupo10.snippet.service.SnippetNotFoundException;
+import ar.edu.austral.grupo10.snippet.service.TestCaseNotFoundException;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -36,6 +37,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public Map<String, String> badRequest(IllegalArgumentException e) {
+        return Map.of("message", e.getMessage());
+    }
+
+    @ExceptionHandler(TestCaseNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public Map<String, String> testNotFound(TestCaseNotFoundException e) {
         return Map.of("message", e.getMessage());
     }
 }
