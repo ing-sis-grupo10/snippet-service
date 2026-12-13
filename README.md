@@ -38,6 +38,15 @@ Los tests usan una base H2 en memoria y simulan los demás servicios: no hace fa
 | `PRINTSCRIPT_SERVICE_URL` | URL de printscript-service | `http://localhost:8083` |
 | `ASSET_SERVICE_URL` | URL de asset-service | `http://localhost:8084/v1/asset` |
 
+### Operaciones que tocan varios servicios
+
+Crear, editar y borrar siguen siempre el mismo orden: **preguntar** (permisos y validación), **preparar** (lo
+que va en otros servicios) y **confirmar** (una transacción corta en la base, que decide todo de una vez). Si
+algo se corta antes de confirmar, no pasó nada. El porqué está en el `report.md` de snippet-searcher-infra.
+
+Nunca se llama a otro servicio con una transacción abierta: lo controla
+`noDatabaseConnectionIsHeldWhileCallingOtherServices`.
+
 ### Agregar un lenguaje
 
 El código no conoce ningún lenguaje en particular: a todos les habla igual, con el contrato de `contracts.md`.

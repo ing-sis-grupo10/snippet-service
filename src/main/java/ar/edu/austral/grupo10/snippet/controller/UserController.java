@@ -1,7 +1,7 @@
 package ar.edu.austral.grupo10.snippet.controller;
 
 import ar.edu.austral.grupo10.snippet.dto.UserResponse;
-import ar.edu.austral.grupo10.snippet.service.SnippetService;
+import ar.edu.austral.grupo10.snippet.service.UserService;
 import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -15,15 +15,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/users")
 public class UserController {
 
-    private final SnippetService service;
+    private final UserService service;
 
-    public UserController(SnippetService service) {
+    public UserController(UserService service) {
         this.service = service;
     }
 
     @GetMapping
     public List<UserResponse> search(
             @AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "") String search) {
-        return service.searchUsers(jwt.getSubject(), search);
+        return service.search(jwt.getSubject(), search);
     }
 }

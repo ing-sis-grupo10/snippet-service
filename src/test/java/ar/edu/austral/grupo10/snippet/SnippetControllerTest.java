@@ -1,7 +1,6 @@
 package ar.edu.austral.grupo10.snippet;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -97,6 +96,10 @@ class SnippetControllerTest {
         UUID id = UUID.fromString(JsonPath.read(response, "$.id"));
         when(permissions.roleOf(sub, id)).thenReturn(Optional.of(Role.OWNER));
         return id;
+    }
+
+    private UUID contentOf(UUID id) {
+        return repository.findById(id).orElseThrow().getContentId();
     }
 
     @Test
@@ -195,7 +198,7 @@ class SnippetControllerTest {
     void sharedUserCanReadButNotEdit() throws Exception {
         UUID id = createAs(ANA);
         when(permissions.roleOf(BETO, id)).thenReturn(Optional.of(Role.READ));
-        when(assets.get(id)).thenReturn("println(1);");
+        when(assets.get(contentOf(id))).thenReturn("println(1);");
 
         mvc.perform(get("/snippets/{id}", id).with(user(BETO)))
                 .andExpect(status().isOk())
@@ -225,7 +228,7 @@ class SnippetControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Nuevo"))
                 .andExpect(jsonPath("$.content").value("println(2);"));
-        verify(assets).put(id, "println(2);");
+        verify(assets).put(contentOf(id), "println(2);");
     }
 
     @Test
@@ -277,8 +280,9 @@ class SnippetControllerTest {
     @Test
     void ownerCanDelete() throws Exception {
         UUID id = createAs(ANA);
+        UUID contentId = contentOf(id);
         mvc.perform(delete("/snippets/{id}", id).with(user(ANA))).andExpect(status().isNoContent());
-        verify(assets).delete(id);
+        verify(assets).delete(contentId);
         verify(permissions).deleteBySnippet(id);
         assertThat(repository.existsById(id)).isFalse();
     }
@@ -292,7 +296,7 @@ class SnippetControllerTest {
     @Test
     void ownerSharesWithReadPermission() throws Exception {
         UUID id = createAs(ANA);
-        when(assets.get(id)).thenReturn("println(1);");
+        when(assets.get(contentOf(id))).thenReturn("println(1);");
         mvc.perform(shareWith(id, BETO).with(user(ANA)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("OWNER"));
@@ -325,34 +329,5 @@ class SnippetControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].email").value("beto@snippet.test"));
-    }
-
-    @Test
-    void failedCreationLeavesNothingBehind() {
-        doThrow(new IllegalStateException("permission caido"))
-                .when(permissions)
-                .grant(anyString(), any(UUID.class), any(Role.class));
-
-        assertThatThrownBy(() -> mvc.perform(json(post("/snippets")).with(user(ANA))))
-                .hasRootCauseMessage("permission caido");
-
-        assertThat(repository.count()).isZero();
-        verify(assets).delete(any(UUID.class));
-        verify(permissions).deleteBySnippet(any(UUID.class));
-    }
-
-    @Test
-    void failedCleanupDoesNotHideTheOriginalError() {
-        doThrow(new IllegalStateException("permission caido"))
-                .when(permissions)
-                .grant(anyString(), any(UUID.class), any(Role.class));
-        doThrow(new IllegalStateException("tampoco se pudo limpiar"))
-                .when(permissions)
-                .deleteBySnippet(any(UUID.class));
-
-        assertThatThrownBy(() -> mvc.perform(json(post("/snippets")).with(user(ANA))))
-                .hasRootCauseMessage("permission caido");
-
-        verify(assets).delete(any(UUID.class));
     }
 }

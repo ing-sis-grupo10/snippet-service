@@ -43,6 +43,7 @@ class TestCaseControllerTest {
 
     private static final String ANA = "auth0|ana";
     private static final String BETO = "auth0|beto";
+    private static final UUID CONTENT_ID = UUID.randomUUID();
     private static final String BODY =
             "{\"name\":\"Saluda\",\"inputs\":[\"Juan\"],\"expectedOutputs\":[\"Hola Juan\"]}";
 
@@ -61,7 +62,8 @@ class TestCaseControllerTest {
     @BeforeEach
     void setUp() {
         when(languages.get("printscript")).thenReturn(printScript);
-        Snippet snippet = new Snippet(ANA, "Hola", "", "printscript", "1.1");
+        Snippet snippet =
+                new Snippet(UUID.randomUUID(), CONTENT_ID, ANA, "Hola", "", "printscript", "1.1");
         snippetId = snippets.save(snippet).getId();
         when(permissions.roleOf(ANA, snippetId)).thenReturn(Optional.of(Role.OWNER));
         when(permissions.roleOf(BETO, snippetId)).thenReturn(Optional.of(Role.READ));
@@ -149,7 +151,7 @@ class TestCaseControllerTest {
 
     private String runTest(TestRunResult result) throws Exception {
         String testId = createTest();
-        when(assets.get(snippetId)).thenReturn("println(\"Hola Juan\");");
+        when(assets.get(CONTENT_ID)).thenReturn("println(\"Hola Juan\");");
         when(printScript.runTest(
                         "println(\"Hola Juan\");", "1.1", List.of("Juan"), List.of("Hola Juan")))
                 .thenReturn(result);

@@ -1,18 +1,23 @@
 package ar.edu.austral.grupo10.snippet.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.anything;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import ar.edu.austral.grupo10.snippet.dto.UserResponse;
+import java.io.IOException;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -84,5 +89,27 @@ class ClientsTest {
         assertThat(client.searchUsers("rol"))
                 .containsExactly(new UserResponse("auth0|1", "con-rol@snippet.test"));
         server.verify();
+    }
+
+    @Test
+    void anyFailureOfAnotherServiceIsUnavailable() {
+        AssetClient assets = new AssetClient(builder, "http://asset");
+        PermissionClient permissions = new PermissionClient(builder, "http://perm");
+        server.expect(ExpectedCount.twice(), anything())
+                .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
+        server.expect(ExpectedCount.twice(), anything())
+                .andRespond(withException(new IOException("sin conexión")));
+
+        // Si no se sabe el rol, no se puede responder como si no tuviera permiso.
+        assertThatThrownBy(() -> permissions.roleOf("ana", ID))
+                .isInstanceOf(ServiceUnavailableException.class)
+                .hasMessage("El servicio de permisos no está disponible");
+        assertThatThrownBy(() -> assets.get(ID))
+                .isInstanceOf(ServiceUnavailableException.class)
+                .hasMessage("El servicio de archivos no está disponible");
+        assertThatThrownBy(() -> permissions.roleOf("ana", ID))
+                .isInstanceOf(ServiceUnavailableException.class);
+        assertThatThrownBy(() -> assets.put(ID, "x"))
+                .isInstanceOf(ServiceUnavailableException.class);
     }
 }
