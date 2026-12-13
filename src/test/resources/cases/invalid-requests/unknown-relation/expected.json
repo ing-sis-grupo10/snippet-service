@@ -1,0 +1,6 @@
+{
+  "status": 400,
+  "body": {
+    "message": "relation tiene que ser owned, shared o all"
+  }
+}

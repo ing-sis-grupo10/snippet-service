@@ -1,0 +1,6 @@
+{
+  "status": 400,
+  "body": {
+    "message": "content: no debe estar vacío; version: no debe estar vacío"
+  }
+}

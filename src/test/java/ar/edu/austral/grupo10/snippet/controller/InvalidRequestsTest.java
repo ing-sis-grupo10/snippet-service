@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -28,9 +27,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -44,7 +41,8 @@ import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-// Lo que está mal en el pedido se responde como { message } y antes de llamar a otro servicio.
+// Formato de errores, ordenamiento, paginado y CORS. Los pedidos inválidos están en
+// InvalidRequestsCasesTest
 @SpringBootTest(
         properties = {
             "AUTH0_DOMAIN=test.example.com",
@@ -55,7 +53,6 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 class InvalidRequestsTest {
 
     private static final String ANA = "auth0|ana";
-    private static final String ID = "/6f1c2a9e-3b7d-4c1e-9a52-0d8e7f4b1c23";
 
     @Autowired private MockMvc mvc;
     @Autowired private SnippetRepository repository;
@@ -84,55 +81,6 @@ class InvalidRequestsTest {
     private static String snippet(String name, String description, String content) {
         return "{\"name\":\"%s\",\"description\":\"%s\",\"language\":\"printscript\",\"version\":\"1.1\",\"content\":\"%s\"}"
                 .formatted(name, description, content);
-    }
-
-    static List<Arguments> invalidBodies() {
-        return List.of(
-                Arguments.of("/snippets", snippet(" ", "", "x"), "name: no debe estar vacío"),
-                Arguments.of("/snippets", snippet("a", "", ""), "content: no debe estar vacío"),
-                Arguments.of(
-                        "/snippets",
-                        snippet("a".repeat(256), "", "x"),
-                        "name: el tamaño debe estar entre 0 y 255"),
-                Arguments.of(
-                        "/snippets",
-                        snippet("a", "d".repeat(1001), "x"),
-                        "description: el tamaño debe estar entre 0 y 1000"),
-                Arguments.of(
-                        "/snippets",
-                        "{\"name\":\"a\"}",
-                        "content: no debe estar vacío; version: no debe estar vacío"),
-                Arguments.of("/snippets", "{esto no es JSON", "El pedido está mal armado"),
-                Arguments.of("/snippets", "", "El pedido está mal armado"),
-                Arguments.of("/snippets" + ID + "/share", "{}", "userId: no debe estar vacío"),
-                Arguments.of("/snippets" + ID + "/tests", "{}", "name: no debe estar vacío"),
-                Arguments.of(
-                        "/snippets" + ID + "/tests",
-                        "{\"name\":\"t\",\"inputs\":[null]}",
-                        "inputs[0]: no debe ser nulo"));
-    }
-
-    @ParameterizedTest
-    @MethodSource("invalidBodies")
-    void invalidBodyIsBadRequest(String path, String body, String message) throws Exception {
-        send(path, body)
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(message));
-        verifyNoInteractions(assets, permissions, languages);
-    }
-
-    @ParameterizedTest
-    @CsvSource({
-        "/snippets/no-es-un-uuid,      El pedido está mal armado",
-        "/snippets?relation=otra,     'relation tiene que ser owned, shared o all'",
-        "/snippets?valid=quizas,       El pedido está mal armado",
-        "/snippets?sort=ownerId,       No se puede ordenar por ownerId"
-    })
-    void invalidParameterIsBadRequest(String url, String message) throws Exception {
-        mvc.perform(get(url).with(ana()))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(message));
-        verifyNoInteractions(assets, permissions, languages);
     }
 
     @Test

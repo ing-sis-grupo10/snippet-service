@@ -1,0 +1,11 @@
+{
+  "method": "POST",
+  "path": "/snippets",
+  "body": {
+    "name": " ",
+    "description": "",
+    "language": "printscript",
+    "version": "1.1",
+    "content": "x"
+  }
+}
