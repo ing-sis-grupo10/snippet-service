@@ -1,7 +1,6 @@
 package ar.edu.austral.grupo10.snippet.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
@@ -74,38 +73,6 @@ class ClientsTest {
     }
 
     @Test
-    void printScriptClientValidatesAndLints() {
-        PrintScriptClient client = new PrintScriptClient(builder, "http://ps");
-        server.expect(requestTo("http://ps/validate"))
-                .andRespond(withSuccess("{\"valid\":true}", MediaType.APPLICATION_JSON));
-        server.expect(requestTo("http://ps/validate"))
-                .andRespond(
-                        withStatus(HttpStatus.UNPROCESSABLE_CONTENT)
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .body(
-                                        "{\"errors\":[{\"message\":\"Falta ;\","
-                                                + "\"line\":1,\"column\":9}]}"));
-        server.expect(requestTo("http://ps/validate"))
-                .andRespond(withStatus(HttpStatus.BAD_REQUEST));
-        // Así responde printscript-service a /lint: el campo se llama "violations" en su API.
-        server.expect(requestTo("http://ps/lint"))
-                .andRespond(
-                        withSuccess(
-                                "{\"violations\":[{\"message\":\"camelCase\","
-                                        + "\"line\":1,\"column\":5}]}",
-                                MediaType.APPLICATION_JSON));
-
-        assertThat(client.validate("println(1);", "1.1")).isEmpty();
-        assertThat(client.validate("let x", "1.1"))
-                .extracting(Diagnostic::column)
-                .containsExactly(9);
-        assertThatThrownBy(() -> client.validate("x", "9.9"))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThat(client.lint("let my_var = 1;", "1.1")).hasSize(1);
-        server.verify();
-    }
-
-    @Test
     void permissionClientSearchesUsers() {
         PermissionClient client = new PermissionClient(builder, "http://perm");
         server.expect(requestTo("http://perm/users?search=rol"))
@@ -116,24 +83,6 @@ class ClientsTest {
 
         assertThat(client.searchUsers("rol"))
                 .containsExactly(new UserResponse("auth0|1", "con-rol@snippet.test"));
-        server.verify();
-    }
-
-    @Test
-    void printScriptClientRunsTests() {
-        PrintScriptClient client = new PrintScriptClient(builder, "http://ps");
-        server.expect(requestTo("http://ps/test"))
-                .andExpect(method(HttpMethod.POST))
-                .andRespond(
-                        withSuccess(
-                                "{\"passed\":true,\"outputs\":[\"1\"],\"error\":null}",
-                                MediaType.APPLICATION_JSON));
-
-        TestRunResult result =
-                client.runTest("println(1);", "1.1", java.util.List.of(), java.util.List.of("1"));
-
-        assertThat(result.passed()).isTrue();
-        assertThat(result.outputs()).containsExactly("1");
         server.verify();
     }
 }

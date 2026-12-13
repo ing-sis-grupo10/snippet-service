@@ -11,11 +11,14 @@ spring:
           issuer-uri: https://${AUTH0_DOMAIN}/
           audiences: ${AUTH0_AUDIENCE}
 
-# URLs de los otros servicios. Los valores por defecto sirven para correrlo en la Mac con el compose.
+# URLs de los otros servicios. Los valores por defecto sirven para correrlo en local con el compose.
 services:
   permission:
     url: ${PERMISSION_SERVICE_URL:http://localhost:8081}
-  printscript:
-    url: ${PRINTSCRIPT_SERVICE_URL:http://localhost:8083}
   asset:
     url: ${ASSET_SERVICE_URL:http://localhost:8084/v1/asset}
+
+# Los lenguajes disponibles. Agregar uno es sumar su URL acá, o con la variable LANGUAGES_<LENGUAJE>_URL.
+languages:
+  printscript:
+    url: ${PRINTSCRIPT_SERVICE_URL:http://localhost:8083}

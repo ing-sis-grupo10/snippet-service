@@ -5,7 +5,10 @@ import jakarta.persistence.Embeddable;
 
 // Un problema que encontró el linter. No es una entidad propia: vive dentro del snippet.
 @Embeddable
-public class LintIssue {
+public class LintViolation {
+
+    @Column(nullable = false)
+    private String rule;
 
     @Column(nullable = false, length = 500)
     private String message;
@@ -17,12 +20,17 @@ public class LintIssue {
     @Column(name = "column_number", nullable = false)
     private int column;
 
-    protected LintIssue() {}
+    protected LintViolation() {}
 
-    public LintIssue(String message, int line, int column) {
+    public LintViolation(String rule, String message, int line, int column) {
+        this.rule = rule;
         this.message = message;
         this.line = line;
         this.column = column;
+    }
+
+    public String getRule() {
+        return rule;
     }
 
     public String getMessage() {
