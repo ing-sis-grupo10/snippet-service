@@ -2,8 +2,9 @@ spring:
   application:
     name: snippet-service
   jpa:
+    # Las tablas las crea Flyway (db/migration). Hibernate solo controla que coincidan con las entidades.
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     # Prendido, cada pedido retiene una conexión a la base hasta terminar de responder.
     open-in-view: false
   # Para todas las llamadas a otros servicios: si uno se cuelga, no se lo espera para siempre.

@@ -25,7 +25,9 @@ Los endpoints están en `snippet-searcher-infra/docs/contracts.md`.
 ./gradlew check     # tests + Spotless + Checkstyle + SpotBugs + cobertura (mínimo 80%)
 ```
 
-Los tests usan una base H2 en memoria y simulan los demás servicios: no hace falta levantar nada.
+Los tests usan una base H2 en memoria y simulan los demás servicios. El único que necesita Docker es
+`MigrationsTest`, que prueba las migraciones contra un PostgreSQL real: si Docker está apagado se saltea, y en el
+CI corre siempre.
 
 ## Configuración
 
@@ -47,6 +49,13 @@ algo se corta antes de confirmar, no pasó nada. El porqué está en el `report.
 
 Nunca se llama a otro servicio con una transacción abierta: lo controla
 `noDatabaseConnectionIsHeldWhileCallingOtherServices`.
+
+### Cambiar las tablas
+
+Las tablas las crea [Flyway](https://documentation.red-gate.com/fd) al arrancar, con los archivos de
+`src/main/resources/db/migration`. Para cambiarlas se agrega un archivo nuevo (`V2__lo_que_cambia.sql`, `V3__...`).
+**Nunca se modifica uno que ya está en `dev`**: las bases donde ya corrió no lo vuelven a ejecutar, y Flyway no
+deja arrancar el servicio si detecta que cambió.
 
 ### Agregar un lenguaje
 
