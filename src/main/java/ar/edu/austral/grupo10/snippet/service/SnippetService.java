@@ -62,10 +62,30 @@ public class SnippetService {
                                 request.description(),
                                 LANGUAGE,
                                 request.version()));
-        assets.put(snippet.getId(), request.content());
-        permissions.grant(userId, snippet.getId(), Role.OWNER);
-        lint(snippet, request.content());
+        try {
+            assets.put(snippet.getId(), request.content());
+            permissions.grant(userId, snippet.getId(), Role.OWNER);
+            lint(snippet, request.content());
+        } catch (RuntimeException e) {
+            cleanUp(snippet.getId(), e);
+            throw e;
+        }
         return SnippetDetail.from(snippet, request.content(), Role.OWNER);
+    }
+
+    // La transacción solo deshace nuestra base: lo guardado en otros servicios se borra a mano.
+    private void cleanUp(UUID id, RuntimeException cause) {
+        tryUndo(() -> permissions.deleteBySnippet(id), cause);
+        tryUndo(() -> assets.delete(id), cause);
+    }
+
+    // Si la limpieza también falla, no puede tapar el error original.
+    private static void tryUndo(Runnable undo, RuntimeException cause) {
+        try {
+            undo.run();
+        } catch (RuntimeException undoError) {
+            cause.addSuppressed(undoError);
+        }
     }
 
     // #2 y #4: solo el owner.
