@@ -8,7 +8,7 @@ import java.util.UUID;
 
 // Una operación que se hace en segundo plano: cada una dice qué falta hacer, qué se le manda al
 // lenguaje y qué se guarda con la respuesta. Enviar, reintentar y confirmar es igual para todas
-// (JobDispatcher y ResultConsumer), así que sumar una operación es sumar una clase.
+// (JobDispatcher y MessageConsumer), así que sumar una operación es sumar una clase.
 public interface BackgroundOperation<R extends JobResult> {
 
     // Va en el nombre de los streams: <name>-requests.<lenguaje> y <name>-results.

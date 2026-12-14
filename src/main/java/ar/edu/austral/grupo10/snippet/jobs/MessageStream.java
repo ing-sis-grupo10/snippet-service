@@ -16,9 +16,10 @@ import org.springframework.data.redis.connection.stream.StreamReadOptions;
 import org.springframework.data.redis.core.StreamOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
-// Un stream de resultados. Cada mensaje lo recibe una sola réplica de snippet-service y queda
+// Un stream que publican los servicios de lenguaje. Cada mensaje lo recibe una sola réplica de
+// snippet-service y queda
 // pendiente hasta que se confirma.
-class ResultStream {
+class MessageStream {
 
     static final Duration MAX_WAIT = Duration.ofSeconds(2);
 
@@ -30,7 +31,7 @@ class ResultStream {
     private final String name;
     private final String consumer = UUID.randomUUID().toString();
 
-    ResultStream(StringRedisTemplate redis, String name) {
+    MessageStream(StringRedisTemplate redis, String name) {
         this.streams = redis.opsForStream();
         this.name = name;
     }

@@ -40,6 +40,16 @@ public interface SnippetRepository
             """)
     void startLint(String ownerId, String language);
 
+    // Los de todos los usuarios.
+    @Modifying
+    @Query(
+            """
+            update Snippet s
+            set s.lintStatus = PENDING, s.lintRevision = s.lintRevision + 1, s.lintSentAt = null
+            where s.language = :language
+            """)
+    void startLint(String language);
+
     @Modifying
     @Query(
             """
