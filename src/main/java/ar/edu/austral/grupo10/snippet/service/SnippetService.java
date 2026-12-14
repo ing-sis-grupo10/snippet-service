@@ -8,6 +8,7 @@ import ar.edu.austral.grupo10.snippet.client.Relation;
 import ar.edu.austral.grupo10.snippet.client.Role;
 import ar.edu.austral.grupo10.snippet.dto.PageResponse;
 import ar.edu.austral.grupo10.snippet.dto.SnippetDetail;
+import ar.edu.austral.grupo10.snippet.dto.SnippetFile;
 import ar.edu.austral.grupo10.snippet.dto.SnippetRequest;
 import ar.edu.austral.grupo10.snippet.dto.SnippetSummary;
 import ar.edu.austral.grupo10.snippet.model.LintViolation;
@@ -163,6 +164,18 @@ public class SnippetService {
         Role role = access.requireRole(userId, id);
         Snippet snippet = find(id);
         return SnippetDetail.from(snippet, assets.get(snippet.getContentId()), role);
+    }
+
+    // #13: OWNER o READ. El formateado se calcula en el momento y no se guarda; con el #12, si ya
+    // está listo, se usa ese.
+    public SnippetFile download(String userId, UUID id, boolean formatted) {
+        access.requireRole(userId, id);
+        Snippet snippet = find(id);
+        String content = assets.get(snippet.getContentId());
+        if (formatted) {
+            content = languages.get(snippet.getLanguage()).format(content, snippet.getVersion());
+        }
+        return new SnippetFile(snippet.getName(), content);
     }
 
     // #7: solo el owner comparte; el otro usuario recibe permiso de lectura.

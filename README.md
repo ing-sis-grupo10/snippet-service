@@ -8,7 +8,7 @@ operación sobre los snippets y guarda sus datos, su estado y sus tests. Lo dem�
 | Auth0 | Identificar al usuario: cada pedido trae un JWT y el usuario es su `sub` |
 | permission-service | Saber qué rol tiene el usuario sobre un snippet (`OWNER` o `READ`) y buscar usuarios |
 | asset-service | Guardar el código de los snippets |
-| Servicios de lenguaje (hoy, printscript-service) | Validar, lintear y testear el código |
+| Servicios de lenguaje (hoy, printscript-service) | Validar, lintear, formatear y testear el código |
 
 Los endpoints están en `snippet-searcher-infra/docs/contracts.md`.
 

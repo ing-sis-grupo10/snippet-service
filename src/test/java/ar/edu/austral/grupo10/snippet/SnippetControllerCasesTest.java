@@ -3,7 +3,6 @@ package ar.edu.austral.grupo10.snippet;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -21,6 +20,7 @@ import ar.edu.austral.grupo10.snippet.client.LanguageInfo;
 import ar.edu.austral.grupo10.snippet.client.LanguageRequestException;
 import ar.edu.austral.grupo10.snippet.client.Languages;
 import ar.edu.austral.grupo10.snippet.client.PermissionClient;
+import ar.edu.austral.grupo10.snippet.client.Relation;
 import ar.edu.austral.grupo10.snippet.client.Role;
 import ar.edu.austral.grupo10.snippet.client.ServiceUnavailableException;
 import ar.edu.austral.grupo10.snippet.dto.UserResponse;
@@ -45,6 +45,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -53,7 +54,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 // Cada carpeta de cases/snippets es un caso: input.json tiene los pedidos (y cómo se comporta el
-// lenguaje) y expected.json las respuestas. En todos hay un snippet de Ana compartido con Beto.
+// lenguaje) y expected.json las respuestas: "body" si es un JSON, "text" si es un archivo. En todos
+// hay un snippet de Ana compartido con Beto.
 @SpringBootTest(properties = {"AUTH0_DOMAIN=test.example.com", "AUTH0_AUDIENCE=https://test-api"})
 @AutoConfigureMockMvc
 class SnippetControllerCasesTest {
@@ -90,7 +92,7 @@ class SnippetControllerCasesTest {
         when(assets.get(snippet.getContentId())).thenReturn("println(1);");
         when(permissions.roleOf("auth0|ana", snippetId)).thenReturn(Optional.of(Role.OWNER));
         when(permissions.roleOf("auth0|beto", snippetId)).thenReturn(Optional.of(Role.READ));
-        when(permissions.snippetIds(eq("auth0|ana"), any())).thenReturn(List.of(snippetId));
+        when(permissions.snippetIds("auth0|ana", Relation.OWNED)).thenReturn(List.of(snippetId));
         when(permissions.searchUsers("snippet"))
                 .thenReturn(
                         List.of(
@@ -126,17 +128,24 @@ class SnippetControllerCasesTest {
             int wantedStatus = wanted.get("status").asInt();
             String path = step.get("path").asString().replace("{snippetId}", snippetId.toString());
 
-            String response =
+            MockHttpServletResponse result =
                     mvc.perform(toRequest(step, path))
                             .andExpect(status().is(wantedStatus))
                             .andReturn()
-                            .getResponse()
-                            .getContentAsString(StandardCharsets.UTF_8);
+                            .getResponse();
+            String response = result.getContentAsString(StandardCharsets.UTF_8);
 
             if (wanted.has("body")) {
                 // La respuesta puede traer campos de más, como fechas e ids.
                 JSONAssert.assertEquals(
                         wanted.get("body").toString(), response, JSONCompareMode.STRICT_ORDER);
+            }
+            if (wanted.has("text")) {
+                assertThat(response).isEqualTo(wanted.get("text").asString());
+                for (var header : wanted.get("headers").properties()) {
+                    assertThat(result.getHeader(header.getKey()))
+                            .isEqualTo(header.getValue().asString());
+                }
             }
             if (wantedStatus >= 400) {
                 assertNothingWasSaved();
@@ -154,10 +163,14 @@ class SnippetControllerCasesTest {
                     .when(printScript)
                     .validate(anyString(), anyString());
         }
+        if (input.has("formatted")) {
+            when(printScript.format("println(1);", "1.1"))
+                    .thenReturn(input.get("formatted").asString());
+        }
         if (input.has("languageDown")) {
-            doThrow(new ServiceUnavailableException("printscript", new IllegalStateException()))
-                    .when(printScript)
-                    .validate(anyString(), anyString());
+            var down = new ServiceUnavailableException("printscript", new IllegalStateException());
+            doThrow(down).when(printScript).validate(anyString(), anyString());
+            when(printScript.format(anyString(), anyString())).thenThrow(down);
         }
     }
 

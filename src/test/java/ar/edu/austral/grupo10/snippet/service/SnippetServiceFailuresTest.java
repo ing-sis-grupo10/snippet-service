@@ -113,6 +113,7 @@ class SnippetServiceFailuresTest {
         UUID id = createOriginal();
         service.get(ANA, id);
         service.update(ANA, id, request("nuevo", "println(2);"));
+        service.download(ANA, id, true);
         service.share(ANA, id, "auth0|beto");
         UUID testId = tests.create(ANA, id, new TestCaseRequest("t", null, null)).id();
         tests.list(ANA, id);

@@ -41,6 +41,12 @@ public class LanguageClient {
                 .violations();
     }
 
+    // Devuelve el código formateado. También con las reglas por defecto, hasta el #11.
+    public String format(String content, String version) {
+        return post("/format", Map.of("content", content, "version", version), FormatResponse.class)
+                .content();
+    }
+
     public TestRunResult runTest(
             String content, String version, List<String> inputs, List<String> expectedOutputs) {
         return post(
@@ -86,6 +92,8 @@ public class LanguageClient {
     private record ValidResponse(boolean valid) {}
 
     private record LintResponse(List<Diagnostic> violations) {}
+
+    private record FormatResponse(String content) {}
 
     private record ErrorsResponse(List<Diagnostic> errors) {}
 
