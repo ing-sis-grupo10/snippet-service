@@ -1,0 +1,9 @@
+{
+  "method": "PUT",
+  "path": "/rules/format?language=printscript",
+  "body": [
+    {
+      "enabled": true
+    }
+  ]
+}

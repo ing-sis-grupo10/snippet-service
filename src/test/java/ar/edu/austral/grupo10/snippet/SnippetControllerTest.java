@@ -62,7 +62,7 @@ class SnippetControllerTest {
         repository.deleteAll();
         when(languages.get("printscript")).thenReturn(printScript);
         when(printScript.language()).thenReturn("printscript");
-        when(printScript.lint(anyString(), anyString())).thenReturn(List.of());
+        when(printScript.lint(anyString(), anyString(), any())).thenReturn(List.of());
     }
 
     // Un token falso con el sub y los permisos que tendría el de Auth0.

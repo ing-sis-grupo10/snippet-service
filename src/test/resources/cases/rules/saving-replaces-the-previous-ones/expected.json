@@ -1,0 +1,32 @@
+[
+  {
+    "status": 202
+  },
+  {
+    "status": 202
+  },
+  {
+    "status": 200,
+    "body": [
+      {
+        "name": "naming",
+        "description": "Nombres",
+        "type": "enum",
+        "options": [
+          "camel",
+          "snake"
+        ],
+        "enabled": true,
+        "value": "camel"
+      },
+      {
+        "name": "read_input",
+        "description": "readInput",
+        "type": "flag",
+        "options": [],
+        "enabled": false,
+        "value": null
+      }
+    ]
+  }
+]

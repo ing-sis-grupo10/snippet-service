@@ -2,6 +2,7 @@ package ar.edu.austral.grupo10.snippet.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.is;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -154,7 +155,7 @@ class InvalidRequestsTest {
         LanguageClient language = mock(LanguageClient.class);
         when(languages.get("printscript")).thenReturn(language);
         when(language.language()).thenReturn("printscript");
-        when(language.lint(anyString(), anyString()))
+        when(language.lint(anyString(), anyString(), any()))
                 .thenReturn(List.of(new Diagnostic("regla", "m".repeat(2000), 1, 1)));
 
         send("/snippets", snippet("a", "", "x")).andExpect(status().isCreated());

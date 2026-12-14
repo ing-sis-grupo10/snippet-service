@@ -22,10 +22,13 @@ import ar.edu.austral.grupo10.snippet.client.Languages;
 import ar.edu.austral.grupo10.snippet.client.PermissionClient;
 import ar.edu.austral.grupo10.snippet.client.Relation;
 import ar.edu.austral.grupo10.snippet.client.Role;
+import ar.edu.austral.grupo10.snippet.client.RuleDefinition;
 import ar.edu.austral.grupo10.snippet.client.ServiceUnavailableException;
 import ar.edu.austral.grupo10.snippet.dto.UserResponse;
+import ar.edu.austral.grupo10.snippet.model.RuleKind;
 import ar.edu.austral.grupo10.snippet.model.Snippet;
 import ar.edu.austral.grupo10.snippet.repository.SnippetRepository;
+import ar.edu.austral.grupo10.snippet.repository.UserRulesRepository;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -53,18 +56,27 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-// Cada carpeta de cases/snippets es un caso: input.json tiene los pedidos (y cómo se comporta el
-// lenguaje) y expected.json las respuestas: "body" si es un JSON, "text" si es un archivo. En todos
-// hay un snippet de Ana compartido con Beto.
+// Cada carpeta de cases/snippets y cases/rules es un caso: input.json tiene los pedidos (y cómo se
+// comporta el lenguaje) y expected.json las respuestas: "body" si es un JSON, "text" si es un
+// archivo. En todos hay un snippet de Ana compartido con Beto.
 @SpringBootTest(properties = {"AUTH0_DOMAIN=test.example.com", "AUTH0_AUDIENCE=https://test-api"})
 @AutoConfigureMockMvc
 class SnippetControllerCasesTest {
 
-    private static final Path CASES = Path.of("src/test/resources/cases/snippets");
+    private static final Path CASES = Path.of("src/test/resources/cases");
     private static final ObjectMapper JSON = new ObjectMapper();
+
+    private static final RuleDefinition NAMING =
+            new RuleDefinition(
+                    "naming", "Nombres", "enum", List.of("camel", "snake"), true, "camel");
+    private static final RuleDefinition READ_INPUT =
+            new RuleDefinition("read_input", "readInput", "flag", List.of(), true, null);
+    private static final RuleDefinition INDENT =
+            new RuleDefinition("indent", "Indentación", "number", List.of(), true, 2);
 
     @Autowired private MockMvc mvc;
     @Autowired private SnippetRepository repository;
+    @Autowired private UserRulesRepository userRules;
 
     @MockitoBean private AssetClient assets;
     @MockitoBean private PermissionClient permissions;
@@ -77,6 +89,7 @@ class SnippetControllerCasesTest {
     @BeforeEach
     void setUp() {
         repository.deleteAll();
+        userRules.deleteAll();
         Snippet snippet =
                 new Snippet(
                         UUID.randomUUID(),
@@ -105,12 +118,22 @@ class SnippetControllerCasesTest {
         when(languages.available())
                 .thenReturn(List.of(new LanguageInfo("printscript", List.of("1.0", "1.1"), "1.1")));
         when(printScript.language()).thenReturn("printscript");
+        when(printScript.info())
+                .thenReturn(new LanguageInfo("printscript", List.of("1.0", "1.1"), "1.1"));
+        when(printScript.rules(RuleKind.LINT, "1.1")).thenReturn(List.of(NAMING, READ_INPUT));
+        when(printScript.rules(RuleKind.FORMAT, "1.1")).thenReturn(List.of(INDENT));
     }
 
     static List<String> cases() throws IOException {
-        try (Stream<Path> folders = Files.list(CASES)) {
-            return folders.map(folder -> CASES.relativize(folder).toString()).sorted().toList();
+        List<String> cases = new ArrayList<>();
+        for (String group : List.of("rules", "snippets")) {
+            try (Stream<Path> folders = Files.list(CASES.resolve(group))) {
+                folders.map(folder -> group + "/" + folder.toFile().getName())
+                        .sorted()
+                        .forEach(cases::add);
+            }
         }
+        return cases;
     }
 
     @ParameterizedTest
@@ -155,7 +178,7 @@ class SnippetControllerCasesTest {
 
     private void configureLanguage(JsonNode input) {
         if (input.has("lint")) {
-            when(printScript.lint(anyString(), anyString()))
+            when(printScript.lint(anyString(), anyString(), any()))
                     .thenReturn(diagnostics(input.get("lint")));
         }
         if (input.has("validateErrors")) {
@@ -164,18 +187,25 @@ class SnippetControllerCasesTest {
                     .validate(anyString(), anyString());
         }
         if (input.has("formatted")) {
-            when(printScript.format("println(1);", "1.1"))
+            when(printScript.format("println(1);", "1.1", List.of()))
                     .thenReturn(input.get("formatted").asString());
+        }
+        if (input.has("rulesError")) {
+            doThrow(new LanguageRequestException(input.get("rulesError").asString()))
+                    .when(printScript)
+                    .checkRules(any(), anyString(), any());
         }
         if (input.has("languageDown")) {
             var down = new ServiceUnavailableException("printscript", new IllegalStateException());
             doThrow(down).when(printScript).validate(anyString(), anyString());
-            when(printScript.format(anyString(), anyString())).thenThrow(down);
+            doThrow(down).when(printScript).info();
+            when(printScript.format(anyString(), anyString(), any())).thenThrow(down);
         }
     }
 
     private void assertNothingWasSaved() {
         assertThat(repository.count()).isEqualTo(1);
+        assertThat(userRules.count()).isZero();
         verify(assets, never()).put(any(), anyString());
         verify(permissions, never()).grant(any(), any(), any());
     }

@@ -1,0 +1,7 @@
+{
+  "method": "PUT",
+  "path": "/rules/lint?language=printscript",
+  "body": [
+    null
+  ]
+}
