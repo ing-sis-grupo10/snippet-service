@@ -87,7 +87,7 @@ class JobDispatcherTest {
     private static LanguageClient language(String name) {
         LanguageClient client = mock(LanguageClient.class);
         when(client.language()).thenReturn(name);
-        when(client.info()).thenReturn(new LanguageInfo(name, List.of("1.1"), "1.1"));
+        when(client.info()).thenReturn(new LanguageInfo(name, List.of("1.1"), "1.1", "ps"));
         when(client.rules(any(), anyString()))
                 .thenReturn(
                         List.of(

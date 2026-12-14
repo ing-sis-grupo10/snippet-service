@@ -61,7 +61,7 @@ class RuleServiceTest {
         when(languages.get("printscript")).thenReturn(language);
         when(language.language()).thenReturn("printscript");
         when(language.info())
-                .thenReturn(new LanguageInfo("printscript", List.of("1.0", "1.1"), "1.1"));
+                .thenReturn(new LanguageInfo("printscript", List.of("1.0", "1.1"), "1.1", "ps"));
         // Como en PrintScript: la regla de readInput no existe en 1.0.
         when(language.rules(any(), anyString())).thenReturn(catalog("naming", "read_input"));
         when(language.rules(RuleKind.LINT, "1.0")).thenReturn(catalog("naming"));

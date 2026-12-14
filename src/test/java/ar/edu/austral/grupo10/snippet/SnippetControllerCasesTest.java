@@ -36,6 +36,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -109,17 +110,23 @@ class SnippetControllerCasesTest {
         when(permissions.searchUsers("snippet"))
                 .thenReturn(
                         List.of(
-                                new UserResponse("auth0|ana", "ana@snippet.test"),
-                                new UserResponse("auth0|beto", "beto@snippet.test")));
+                                new UserResponse("auth0|ana", "Ana", "ana@snippet.test"),
+                                new UserResponse("auth0|beto", "Beto", "beto@snippet.test")));
+
+        when(permissions.usersById(Set.of("auth0|ana")))
+                .thenReturn(List.of(new UserResponse("auth0|ana", "Ana", "ana@snippet.test")));
 
         when(languages.get("printscript")).thenReturn(printScript);
         when(languages.get("python"))
                 .thenThrow(new LanguageRequestException("Lenguaje no soportado: python"));
         when(languages.available())
-                .thenReturn(List.of(new LanguageInfo("printscript", List.of("1.0", "1.1"), "1.1")));
+                .thenReturn(
+                        List.of(
+                                new LanguageInfo(
+                                        "printscript", List.of("1.0", "1.1"), "1.1", "ps")));
         when(printScript.language()).thenReturn("printscript");
         when(printScript.info())
-                .thenReturn(new LanguageInfo("printscript", List.of("1.0", "1.1"), "1.1"));
+                .thenReturn(new LanguageInfo("printscript", List.of("1.0", "1.1"), "1.1", "ps"));
         when(printScript.rules(RuleKind.LINT, "1.1")).thenReturn(List.of(NAMING, READ_INPUT));
         when(printScript.rules(RuleKind.FORMAT, "1.1")).thenReturn(List.of(INDENT));
     }
@@ -194,6 +201,12 @@ class SnippetControllerCasesTest {
             doThrow(new LanguageRequestException(input.get("rulesError").asString()))
                     .when(printScript)
                     .checkRules(any(), anyString(), any());
+        }
+        if (input.has("usersDown")) {
+            when(permissions.usersById(any()))
+                    .thenThrow(
+                            new ServiceUnavailableException(
+                                    "permisos", new IllegalStateException()));
         }
         if (input.has("languageDown")) {
             var down = new ServiceUnavailableException("printscript", new IllegalStateException());

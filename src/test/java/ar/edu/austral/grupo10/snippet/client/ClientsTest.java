@@ -11,6 +11,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import ar.edu.austral.grupo10.snippet.dto.UserResponse;
 import java.io.IOException;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -91,11 +92,21 @@ class ClientsTest {
         server.expect(requestTo("http://perm/users?search=rol"))
                 .andRespond(
                         withSuccess(
-                                "[{\"id\":\"auth0|1\",\"email\":\"con-rol@snippet.test\"}]",
+                                "[{\"id\":\"auth0|1\",\"name\":\"Rol\",\"email\":\"con-rol@snippet.test\"}]",
                                 MediaType.APPLICATION_JSON));
 
         assertThat(client.searchUsers("rol"))
-                .containsExactly(new UserResponse("auth0|1", "con-rol@snippet.test"));
+                .containsExactly(new UserResponse("auth0|1", "Rol", "con-rol@snippet.test"));
+        server.verify();
+    }
+
+    @Test
+    void permissionClientFindsSeveralUsersAtOnce() {
+        PermissionClient client = new PermissionClient(builder, "http://perm");
+        server.expect(requestTo("http://perm/users?ids=auth0%7C1,auth0%7C2"))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+        assertThat(client.usersById(List.of("auth0|1", "auth0|2"))).isEmpty();
         server.verify();
     }
 

@@ -201,10 +201,11 @@ class LanguagesTest {
                 HttpStatus.OK,
                 "{\"language\":\"printscript\",\"versions\":[\"1.0\",\"1.1\"],"
                         + "\"defaultVersion\":\"1.1\",\"implementationVersion\":\"3.1.0\","
-                        + "\"contractVersion\":\"1\"}");
+                        + "\"contractVersion\":\"1\",\"extension\":\"ps\"}");
         respond("http://py/info", HttpStatus.INTERNAL_SERVER_ERROR, "{}");
 
         assertThat(languages.available())
-                .containsExactly(new LanguageInfo("printscript", List.of("1.0", "1.1"), "1.1"));
+                .containsExactly(
+                        new LanguageInfo("printscript", List.of("1.0", "1.1"), "1.1", "ps"));
     }
 }

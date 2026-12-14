@@ -108,7 +108,7 @@ class JobResultsCasesTest {
         Snippet saved = snippets.findById(snippet.getId()).orElseThrow();
         JSONAssert.assertEquals(
                 expected.toString(),
-                json.writeValueAsString(SnippetDetail.from(saved, "codigo", Role.OWNER)),
+                json.writeValueAsString(SnippetDetail.from(saved, "Ana", "codigo", Role.OWNER)),
                 JSONCompareMode.STRICT_ORDER);
     }
 

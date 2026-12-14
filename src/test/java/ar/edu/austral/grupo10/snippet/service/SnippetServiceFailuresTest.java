@@ -91,7 +91,7 @@ class SnippetServiceFailuresTest {
         doAnswer(during(i -> null)).when(language).validate(anyString(), anyString());
         doAnswer(during(i -> List.of())).when(language).lint(anyString(), anyString(), any());
         doAnswer(during(i -> "println(1);")).when(language).format(anyString(), anyString(), any());
-        doAnswer(during(i -> new LanguageInfo("printscript", List.of("1.1"), "1.1")))
+        doAnswer(during(i -> new LanguageInfo("printscript", List.of("1.1"), "1.1", "ps")))
                 .when(language)
                 .info();
         doAnswer(during(i -> List.of())).when(language).rules(any(), anyString());
