@@ -1,0 +1,16 @@
+{
+  "languageDown": true,
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/rules/lint?language=printscript",
+      "user": "ana"
+    },
+    {
+      "method": "PUT",
+      "path": "/rules/lint?language=printscript",
+      "user": "ana",
+      "body": []
+    }
+  ]
+}

@@ -22,9 +22,12 @@ public class SecurityConfig {
                                 auth.requestMatchers("/actuator/health/**")
                                         .permitAll()
                                         .requestMatchers(
-                                                HttpMethod.GET, "/snippets/**", "/users/**")
+                                                HttpMethod.GET,
+                                                "/snippets/**",
+                                                "/users/**",
+                                                "/rules/**")
                                         .hasAuthority("SCOPE_read:snippets")
-                                        .requestMatchers("/snippets/**")
+                                        .requestMatchers("/snippets/**", "/rules/**")
                                         .hasAuthority("SCOPE_write:snippets")
                                         .anyRequest()
                                         .authenticated())

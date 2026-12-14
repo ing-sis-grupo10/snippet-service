@@ -12,6 +12,8 @@ import ar.edu.austral.grupo10.snippet.dto.SnippetFile;
 import ar.edu.austral.grupo10.snippet.dto.SnippetRequest;
 import ar.edu.austral.grupo10.snippet.dto.SnippetSummary;
 import ar.edu.austral.grupo10.snippet.model.LintViolation;
+import ar.edu.austral.grupo10.snippet.model.Rule;
+import ar.edu.austral.grupo10.snippet.model.RuleKind;
 import ar.edu.austral.grupo10.snippet.model.Snippet;
 import ar.edu.austral.grupo10.snippet.repository.SnippetRepository;
 import ar.edu.austral.grupo10.snippet.repository.SnippetSpecifications;
@@ -53,6 +55,7 @@ public class SnippetService {
     private final AssetClient assets;
     private final PermissionClient permissions;
     private final Languages languages;
+    private final RuleService rules;
 
     public SnippetService(
             SnippetRepository repository,
@@ -61,7 +64,8 @@ public class SnippetService {
             SnippetAccess access,
             AssetClient assets,
             PermissionClient permissions,
-            Languages languages) {
+            Languages languages,
+            RuleService rules) {
         this.repository = repository;
         this.testCases = testCases;
         this.transaction = transaction;
@@ -69,12 +73,13 @@ public class SnippetService {
         this.assets = assets;
         this.permissions = permissions;
         this.languages = languages;
+        this.rules = rules;
     }
 
     // #1 y #3
     public SnippetDetail create(String userId, SnippetRequest request) {
         LanguageClient language = languages.get(request.language());
-        List<LintViolation> violations = check(language, request);
+        List<LintViolation> violations = check(userId, language, request);
 
         UUID id = UUID.randomUUID();
         UUID contentId = UUID.randomUUID();
@@ -116,7 +121,7 @@ public class SnippetService {
         LanguageClient language =
                 languages.get(
                         request.language() == null ? current.getLanguage() : request.language());
-        List<LintViolation> violations = check(language, request);
+        List<LintViolation> violations = check(userId, language, request);
 
         UUID contentId = UUID.randomUUID();
         assets.put(contentId, request.content());
@@ -166,14 +171,18 @@ public class SnippetService {
         return SnippetDetail.from(snippet, assets.get(snippet.getContentId()), role);
     }
 
-    // #13: OWNER o READ. El formateado se calcula en el momento y no se guarda; con el #12, si ya
-    // está listo, se usa ese.
+    // #13: OWNER o READ. Se formatea con las reglas del owner, lo descargue quien lo descargue. Se
+    // calcula en el momento y no se guarda; con el #12, si ya está listo, se usa ese.
     public SnippetFile download(String userId, UUID id, boolean formatted) {
         access.requireRole(userId, id);
         Snippet snippet = find(id);
         String content = assets.get(snippet.getContentId());
         if (formatted) {
-            content = languages.get(snippet.getLanguage()).format(content, snippet.getVersion());
+            LanguageClient language = languages.get(snippet.getLanguage());
+            String version = snippet.getVersion();
+            List<Rule> chosen =
+                    rules.rulesFor(snippet.getOwnerId(), language, version, RuleKind.FORMAT);
+            content = language.format(content, version, chosen);
         }
         return new SnippetFile(snippet.getName(), content);
     }
@@ -209,11 +218,15 @@ public class SnippetService {
         return repository.findById(id).orElseThrow(() -> new SnippetNotFoundException(id));
     }
 
-    // Valida el código y devuelve lo que encontró el linter. Por ahora el linteo es sincrónico; con
-    // Redis Streams (#15) pasa a segundo plano.
-    private static List<LintViolation> check(LanguageClient language, SnippetRequest request) {
-        language.validate(request.content(), request.version());
-        return language.lint(request.content(), request.version()).stream()
+    // Valida el código y devuelve lo que encontró el linter con las reglas del owner, que es quien
+    // lo crea o lo edita. Por ahora el linteo es sincrónico; con Redis Streams (#15) pasa a segundo
+    // plano.
+    private List<LintViolation> check(
+            String ownerId, LanguageClient language, SnippetRequest request) {
+        String version = request.version();
+        language.validate(request.content(), version);
+        List<Rule> chosen = rules.rulesFor(ownerId, language, version, RuleKind.LINT);
+        return language.lint(request.content(), version, chosen).stream()
                 .map(d -> new LintViolation(d.rule(), d.message(), d.line(), d.column()))
                 .toList();
     }

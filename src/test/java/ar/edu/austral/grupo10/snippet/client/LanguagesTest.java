@@ -10,6 +10,8 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import ar.edu.austral.grupo10.snippet.model.Rule;
+import ar.edu.austral.grupo10.snippet.model.RuleKind;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
@@ -119,7 +121,7 @@ class LanguagesTest {
 
         assertThatThrownBy(() -> client.validate("x", "1.1"))
                 .isInstanceOf(ServiceUnavailableException.class);
-        assertThatThrownBy(() -> client.lint("x", "1.1"))
+        assertThatThrownBy(() -> client.lint("x", "1.1", List.of()))
                 .isInstanceOf(ServiceUnavailableException.class);
         assertThatThrownBy(client::info).isInstanceOf(ServiceUnavailableException.class);
     }
@@ -128,12 +130,48 @@ class LanguagesTest {
     void formats() {
         server.expect(requestTo("http://ps/format"))
                 .andExpect(method(HttpMethod.POST))
-                .andExpect(content().json("{\"content\":\"println( 1 );\",\"version\":\"1.1\"}"))
+                .andExpect(
+                        content()
+                                .json(
+                                        "{\"content\":\"println( 1 );\",\"version\":\"1.1\","
+                                                + "\"rules\":[{\"name\":\"indent\","
+                                                + "\"enabled\":true,\"value\":4}]}"))
                 .andRespond(
                         withSuccess("{\"content\":\"println(1);\"}", MediaType.APPLICATION_JSON));
 
-        assertThat(languages.get("printscript").format("println( 1 );", "1.1"))
+        List<Rule> rules = List.of(new Rule("indent", true, 4));
+        assertThat(languages.get("printscript").format("println( 1 );", "1.1", rules))
                 .isEqualTo("println(1);");
+        server.verify();
+    }
+
+    @Test
+    void readsTheCatalogOfAVersion() {
+        respond(
+                "http://ps/rules/lint?version=1.0",
+                HttpStatus.OK,
+                "[{\"name\":\"naming\",\"description\":\"Nombres\",\"type\":\"enum\","
+                        + "\"options\":[\"camel\",\"snake\"],\"enabled\":true,"
+                        + "\"value\":\"camel\"}]");
+
+        List<String> options = List.of("camel", "snake");
+        assertThat(languages.get("printscript").rules(RuleKind.LINT, "1.0"))
+                .containsExactly(
+                        new RuleDefinition("naming", "Nombres", "enum", options, true, "camel"));
+    }
+
+    @Test
+    void theLanguageDecidesIfTheRulesAreValid() {
+        List<Rule> rules = List.of(new Rule("indent", true, "x"));
+        respond("http://ps/format", HttpStatus.BAD_REQUEST, "{\"message\":\"Valor inválido\"}");
+        // Python no acepta un programa vacío: ese 422 no es por las reglas.
+        respond("http://py/format", HttpStatus.UNPROCESSABLE_CONTENT, "{\"errors\":[]}");
+
+        LanguageClient printScript = languages.get("printscript");
+        assertThatThrownBy(() -> printScript.checkRules(RuleKind.FORMAT, "1.1", rules))
+                .isInstanceOf(LanguageRequestException.class)
+                .hasMessage("Valor inválido");
+        languages.get("python").checkRules(RuleKind.FORMAT, "3", rules);
         server.verify();
     }
 
@@ -150,7 +188,7 @@ class LanguagesTest {
                 "{\"passed\":true,\"outputs\":[\"1\"],\"error\":null}");
         LanguageClient client = languages.get("printscript");
 
-        assertThat(client.lint("let my_var: number = 1;", "1.1"))
+        assertThat(client.lint("let my_var: number = 1;", "1.1", List.of()))
                 .containsExactly(new Diagnostic("identifier_format", "camelCase", 1, 5));
         assertThat(client.runTest("println(1);", "1.1", List.of(), List.of("1")))
                 .isEqualTo(new TestRunResult(true, List.of("1"), null));

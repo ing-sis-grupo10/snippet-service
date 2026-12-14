@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import ar.edu.austral.grupo10.snippet.client.AssetClient;
 import ar.edu.austral.grupo10.snippet.client.LanguageClient;
+import ar.edu.austral.grupo10.snippet.client.LanguageInfo;
 import ar.edu.austral.grupo10.snippet.client.Languages;
 import ar.edu.austral.grupo10.snippet.client.PermissionClient;
 import ar.edu.austral.grupo10.snippet.client.Role;
@@ -21,9 +22,12 @@ import ar.edu.austral.grupo10.snippet.client.TestRunResult;
 import ar.edu.austral.grupo10.snippet.dto.SnippetDetail;
 import ar.edu.austral.grupo10.snippet.dto.SnippetRequest;
 import ar.edu.austral.grupo10.snippet.dto.TestCaseRequest;
+import ar.edu.austral.grupo10.snippet.model.Rule;
+import ar.edu.austral.grupo10.snippet.model.RuleKind;
 import ar.edu.austral.grupo10.snippet.model.Snippet;
 import ar.edu.austral.grupo10.snippet.repository.SnippetRepository;
 import ar.edu.austral.grupo10.snippet.repository.TestCaseRepository;
+import ar.edu.austral.grupo10.snippet.repository.UserRulesRepository;
 import com.zaxxer.hikari.HikariDataSource;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,6 +55,8 @@ class SnippetServiceFailuresTest {
 
     @Autowired private SnippetService service;
     @Autowired private TestCaseService tests;
+    @Autowired private RuleService rules;
+    @Autowired private UserRulesRepository userRules;
     @Autowired private TestCaseRepository testCases;
     @Autowired private HikariDataSource dataSource;
 
@@ -69,6 +75,7 @@ class SnippetServiceFailuresTest {
     void setUp() {
         testCases.deleteAll();
         repository.deleteAll();
+        userRules.deleteAll();
         when(languages.get(any())).thenReturn(language);
         when(language.language()).thenReturn("printscript");
 
@@ -81,7 +88,13 @@ class SnippetServiceFailuresTest {
         doAnswer(during(i -> null)).when(permissions).deleteBySnippet(any());
         doAnswer(during(i -> Optional.of(Role.OWNER))).when(permissions).roleOf(anyString(), any());
         doAnswer(during(i -> null)).when(language).validate(anyString(), anyString());
-        doAnswer(during(i -> List.of())).when(language).lint(anyString(), anyString());
+        doAnswer(during(i -> List.of())).when(language).lint(anyString(), anyString(), any());
+        doAnswer(during(i -> "println(1);")).when(language).format(anyString(), anyString(), any());
+        doAnswer(during(i -> new LanguageInfo("printscript", List.of("1.1"), "1.1")))
+                .when(language)
+                .info();
+        doAnswer(during(i -> List.of())).when(language).rules(any(), anyString());
+        doAnswer(during(i -> null)).when(language).checkRules(any(), anyString(), any());
         doAnswer(during(i -> new TestRunResult(true, List.of(), null)))
                 .when(language)
                 .runTest(anyString(), anyString(), any(), any());
@@ -110,6 +123,10 @@ class SnippetServiceFailuresTest {
 
     @Test
     void noDatabaseConnectionIsHeldWhileCallingOtherServices() {
+        for (RuleKind kind : RuleKind.values()) {
+            rules.save(ANA, "printscript", kind, List.of(new Rule("regla", true, null)));
+            rules.get(ANA, "printscript", kind);
+        }
         UUID id = createOriginal();
         service.get(ANA, id);
         service.update(ANA, id, request("nuevo", "println(2);"));
@@ -122,7 +139,7 @@ class SnippetServiceFailuresTest {
         tests.delete(ANA, id, testId);
         service.delete(ANA, id);
 
-        assertThat(connectionsDuringCalls).hasSizeGreaterThan(20).containsOnly(0);
+        assertThat(connectionsDuringCalls).hasSizeGreaterThan(30).containsOnly(0);
     }
 
     @Test

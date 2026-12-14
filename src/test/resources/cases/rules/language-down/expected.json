@@ -1,0 +1,14 @@
+[
+  {
+    "status": 503,
+    "body": {
+      "message": "El servicio de printscript no está disponible"
+    }
+  },
+  {
+    "status": 503,
+    "body": {
+      "message": "El servicio de printscript no está disponible"
+    }
+  }
+]

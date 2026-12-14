@@ -4,9 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import ar.edu.austral.grupo10.snippet.model.LintViolation;
+import ar.edu.austral.grupo10.snippet.model.Rule;
+import ar.edu.austral.grupo10.snippet.model.RuleKind;
 import ar.edu.austral.grupo10.snippet.model.Snippet;
 import ar.edu.austral.grupo10.snippet.model.TestCase;
 import ar.edu.austral.grupo10.snippet.model.TestStatus;
+import ar.edu.austral.grupo10.snippet.model.UserRules;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -36,6 +39,7 @@ class MigrationsTest {
 
     @Autowired private SnippetRepository snippets;
     @Autowired private TestCaseRepository testCases;
+    @Autowired private UserRulesRepository userRules;
 
     @Test
     void everythingIsSavedAndReadBack() {
@@ -68,5 +72,21 @@ class MigrationsTest {
         assertThat(savedTest.getInputs()).containsExactly("Juan");
         assertThat(savedTest.getLastOutputs()).containsExactly("Chau");
         assertThat(savedTest.getLastStatus()).isEqualTo(TestStatus.FAILED);
+    }
+
+    // Cada valor vuelve con su tipo: el lenguaje rechaza un "2" donde va un 2.
+    @Test
+    void rulesAreReplacedAndKeepTheTypeOfTheirValue() {
+        var id = new UserRules.Id("auth0|ana", "printscript", RuleKind.FORMAT);
+        List<Rule> rules =
+                List.of(
+                        new Rule("flag", false, null),
+                        new Rule("boolean", true, false),
+                        new Rule("number", true, 2),
+                        new Rule("enum", true, "camel_case"));
+        userRules.save(new UserRules(id, List.of()));
+        userRules.save(new UserRules(id, rules));
+
+        assertThat(userRules.findById(id).orElseThrow().getRules()).isEqualTo(rules);
     }
 }
