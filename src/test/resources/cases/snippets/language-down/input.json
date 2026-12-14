@@ -1,0 +1,17 @@
+{
+  "languageDown": true,
+  "requests": [
+    {
+      "method": "POST",
+      "path": "/snippets",
+      "user": "ana",
+      "body": {
+        "name": "Hola",
+        "description": "Saluda",
+        "language": "printscript",
+        "version": "1.1",
+        "content": "println(1);"
+      }
+    }
+  ]
+}

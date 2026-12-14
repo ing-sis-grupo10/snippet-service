@@ -1,0 +1,24 @@
+{
+  "lint": [
+    {
+      "rule": "identifier_format",
+      "message": "Se esperaba camelCase",
+      "line": 1,
+      "column": 5
+    }
+  ],
+  "requests": [
+    {
+      "method": "POST",
+      "path": "/snippets",
+      "user": "ana",
+      "body": {
+        "name": "Hola",
+        "description": "Saluda",
+        "language": "printscript",
+        "version": "1.1",
+        "content": "println(1);"
+      }
+    }
+  ]
+}

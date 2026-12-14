@@ -1,0 +1,16 @@
+[
+  {
+    "status": 201,
+    "body": {
+      "lintStatus": "INVALID",
+      "violations": [
+        {
+          "rule": "identifier_format",
+          "message": "Se esperaba camelCase",
+          "line": 1,
+          "column": 5
+        }
+      ]
+    }
+  }
+]

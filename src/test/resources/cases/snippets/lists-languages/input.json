@@ -1,0 +1,13 @@
+{
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/languages",
+      "user": "ana"
+    },
+    {
+      "method": "GET",
+      "path": "/languages"
+    }
+  ]
+}

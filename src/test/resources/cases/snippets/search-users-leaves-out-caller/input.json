@@ -1,0 +1,9 @@
+{
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/users?search=snippet",
+      "user": "ana"
+    }
+  ]
+}

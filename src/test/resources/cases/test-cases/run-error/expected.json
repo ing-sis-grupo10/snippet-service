@@ -1,0 +1,38 @@
+[
+  {
+    "status": 201,
+    "body": {
+      "name": "Saluda",
+      "inputs": [
+        "Juan"
+      ],
+      "expectedOutputs": [
+        "Hola Juan"
+      ],
+      "lastStatus": "NOT_RUN"
+    }
+  },
+  {
+    "status": 200,
+    "body": {
+      "passed": false,
+      "outputs": [],
+      "error": "Faltan inputs"
+    }
+  },
+  {
+    "status": 200,
+    "body": [
+      {
+        "name": "Saluda",
+        "inputs": [
+          "Juan"
+        ],
+        "expectedOutputs": [
+          "Hola Juan"
+        ],
+        "lastStatus": "ERROR"
+      }
+    ]
+  }
+]

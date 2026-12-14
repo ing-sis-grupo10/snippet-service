@@ -1,0 +1,15 @@
+[
+  {
+    "status": 422,
+    "body": {
+      "errors": [
+        {
+          "rule": null,
+          "message": "Se esperaba ';'",
+          "line": 1,
+          "column": 12
+        }
+      ]
+    }
+  }
+]

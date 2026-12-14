@@ -1,0 +1,5 @@
+{
+  "method": "POST",
+  "path": "/snippets",
+  "body": "{esto no es JSON"
+}

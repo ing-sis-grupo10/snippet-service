@@ -1,0 +1,11 @@
+[
+  {
+    "status": 200,
+    "body": [
+      {
+        "id": "auth0|beto",
+        "email": "beto@snippet.test"
+      }
+    ]
+  }
+]

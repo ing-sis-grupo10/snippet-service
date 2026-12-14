@@ -1,0 +1,12 @@
+{
+  "requests": [
+    {
+      "method": "POST",
+      "path": "/snippets/{snippetId}/share",
+      "user": "ana",
+      "body": {
+        "userId": "auth0|ana"
+      }
+    }
+  ]
+}
