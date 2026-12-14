@@ -54,22 +54,24 @@ Nunca se llama a otro servicio con una transacción abierta: lo controla
 
 ### Trabajos en segundo plano
 
-Cambiar una regla obliga a reprocesar todos los snippets del usuario en ese lenguaje (#12 y #15), y puede tardar.
-Por eso el pedido solo guarda y responde; el resto pasa después, en el paquete `jobs`:
+Cambiar una regla obliga a reprocesar todos los snippets del usuario en ese lenguaje (#12 y #15), y editar un
+snippet, a correr todos sus tests (#16). Puede tardar, así que el pedido solo guarda y responde; el resto pasa
+después, en el paquete `jobs`:
 
-1. **Marcar.** En la misma transacción se guardan las reglas y los snippets pasan a `PENDING`, con una revisión más.
+1. **Marcar.** En la misma transacción se guarda el cambio y lo que hay que rehacer pasa a `PENDING`, con una
+   revisión más.
 2. **Enviar.** `JobDispatcher` busca una vez por segundo lo que falta enviar y lo publica en
-   `lint-requests.<lenguaje>` o `format-requests.<lenguaje>`.
-3. **Guardar.** `ResultConsumer` lee `lint-results` y `format-results`, guarda el resultado y recién ahí confirma.
+   `<operación>-requests.<lenguaje>` (`lint`, `format` o `test`).
+3. **Guardar.** `ResultConsumer` lee `<operación>-results`, guarda el resultado y recién ahí confirma.
 
 La lista de lo que falta es la base, no Redis. Así, pase lo que pase, se sigue desde donde quedó:
 
 | Si pasa esto | Qué ocurre |
 |---|---|
-| Redis está caído | La regla se guarda igual. Los snippets quedan `PENDING` y se envían cuando vuelve |
+| Redis está caído | El cambio se guarda igual. Los trabajos quedan `PENDING` y se envían cuando vuelve |
 | El servicio se reinicia a la mitad | Al arrancar envía lo que faltaba y lee los resultados que llegaron mientras tanto |
 | El usuario cambia las reglas otra vez | Sube la revisión: los resultados de la anterior se descartan |
-| Un resultado llega dos veces | El segundo se descarta: el snippet ya no está `PENDING` |
+| Un resultado llega dos veces | El segundo se descarta: el trabajo ya no está `PENDING` |
 | Falta el archivo de un snippet, o el lenguaje no puede procesarlo | Ese queda `FAILED` y los demás siguen |
 | Un mensaje se pierde | A los 10 minutos sin respuesta se envía de nuevo |
 

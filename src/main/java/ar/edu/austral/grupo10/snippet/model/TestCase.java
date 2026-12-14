@@ -52,6 +52,15 @@ public class TestCase {
     @Column(name = "last_run_at")
     private Instant lastRunAt;
 
+    // Sube cada vez que cambia lo que hay que correr: el test o el snippet. Así se descartan los
+    // resultados que ya no corresponden.
+    @Column(name = "run_revision", nullable = false)
+    private int runRevision;
+
+    // Cuándo se envió a la cola; null si falta enviarlo. Solo importa si está PENDING.
+    @Column(name = "sent_at")
+    private Instant sentAt;
+
     protected TestCase() {}
 
     public TestCase(
@@ -66,9 +75,18 @@ public class TestCase {
         this.inputs = inputs;
         this.expectedOutputs = expectedOutputs;
         this.lastStatus = TestStatus.NOT_RUN;
+        this.runRevision++;
         this.lastOutputs = null;
         this.lastError = null;
         this.lastRunAt = null;
+    }
+
+    public boolean isRunPending(int revision) {
+        return lastStatus == TestStatus.PENDING && runRevision == revision;
+    }
+
+    public int getRunRevision() {
+        return runRevision;
     }
 
     public UUID getId() {

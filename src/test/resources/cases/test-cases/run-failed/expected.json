@@ -33,7 +33,11 @@
         "expectedOutputs": [
           "Hola Juan"
         ],
-        "lastStatus": "FAILED"
+        "lastStatus": "FAILED",
+        "lastOutputs": [
+          "Chau"
+        ],
+        "lastError": null
       }
     ]
   }

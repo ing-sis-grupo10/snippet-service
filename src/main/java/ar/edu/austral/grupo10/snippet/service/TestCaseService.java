@@ -75,8 +75,11 @@ public class TestCaseService {
     // #9: correr un test alcanza con tener acceso al snippet.
     public TestRunResult run(String userId, UUID snippetId, UUID testId) {
         access.requireRole(userId, snippetId);
-        Snippet snippet = findSnippet(snippetId);
+        // El test se lee antes que el snippet: si justo lo editan, la revisión que queda es la
+        // vieja y
+        // el resultado no se guarda.
         TestCase testCase = find(snippetId, testId);
+        Snippet snippet = findSnippet(snippetId);
         TestRunResult result =
                 languages
                         .get(snippet.getLanguage())
@@ -85,11 +88,14 @@ public class TestCaseService {
                                 snippet.getVersion(),
                                 testCase.getInputs(),
                                 testCase.getExpectedOutputs());
-        // Se busca de nuevo: mientras corría lo pueden haber borrado.
+        // Mientras corría pueden haberlo borrado, o haber editado el test o el código. En ese caso
+        // este
+        // resultado ya no vale: se devuelve a quien lo pidió, pero no se guarda.
         transaction.executeWithoutResult(
                 status ->
                         testCases
-                                .findById(testId)
+                                .findForUpdate(testId)
+                                .filter(t -> t.getRunRevision() == testCase.getRunRevision())
                                 .ifPresent(
                                         t ->
                                                 t.recordRun(

@@ -1,0 +1,11 @@
+{
+  "operation": "test",
+  "revision": "current",
+  "result": {
+    "passed": true,
+    "outputs": [
+      "Hola"
+    ],
+    "error": null
+  }
+}

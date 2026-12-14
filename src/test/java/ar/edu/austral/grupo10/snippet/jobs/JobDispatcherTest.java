@@ -20,20 +20,28 @@ import ar.edu.austral.grupo10.snippet.client.ContentNotFoundException;
 import ar.edu.austral.grupo10.snippet.client.LanguageClient;
 import ar.edu.austral.grupo10.snippet.client.LanguageInfo;
 import ar.edu.austral.grupo10.snippet.client.Languages;
+import ar.edu.austral.grupo10.snippet.client.PermissionClient;
+import ar.edu.austral.grupo10.snippet.client.Role;
 import ar.edu.austral.grupo10.snippet.client.RuleDefinition;
 import ar.edu.austral.grupo10.snippet.client.ServiceUnavailableException;
+import ar.edu.austral.grupo10.snippet.dto.SnippetRequest;
 import ar.edu.austral.grupo10.snippet.model.FormatStatus;
 import ar.edu.austral.grupo10.snippet.model.LintStatus;
 import ar.edu.austral.grupo10.snippet.model.Rule;
 import ar.edu.austral.grupo10.snippet.model.RuleKind;
 import ar.edu.austral.grupo10.snippet.model.Snippet;
+import ar.edu.austral.grupo10.snippet.model.TestCase;
+import ar.edu.austral.grupo10.snippet.model.TestStatus;
 import ar.edu.austral.grupo10.snippet.repository.SnippetRepository;
+import ar.edu.austral.grupo10.snippet.repository.TestCaseRepository;
 import ar.edu.austral.grupo10.snippet.repository.UserRulesRepository;
 import ar.edu.austral.grupo10.snippet.service.RuleService;
+import ar.edu.austral.grupo10.snippet.service.SnippetService;
 import com.zaxxer.hikari.HikariDataSource;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,6 +49,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // Qué se manda a la cola y qué pasa si algo falla. Acá no hay Redis: se mira qué se publicaría.
 @SpringBootTest(properties = {"AUTH0_DOMAIN=test.example.com", "AUTH0_AUDIENCE=https://test-api"})
@@ -53,16 +62,21 @@ class JobDispatcherTest {
     @Autowired private RuleService rules;
     @Autowired private SnippetRepository snippets;
     @Autowired private UserRulesRepository userRules;
+    @Autowired private TestCaseRepository testCases;
+    @Autowired private SnippetService service;
     @Autowired private HikariDataSource dataSource;
+    @Autowired private TransactionTemplate transaction;
     @MockitoBean private JobStreams streams;
     @MockitoBean private AssetClient assets;
     @MockitoBean private Languages languages;
+    @MockitoBean private PermissionClient permissions;
 
     private final LanguageClient printScript = language("printscript");
     private final LanguageClient python = language("python");
 
     @BeforeEach
     void setUp() {
+        testCases.deleteAll();
         snippets.deleteAll();
         userRules.deleteAll();
         when(languages.get("printscript")).thenReturn(printScript);
@@ -132,6 +146,53 @@ class JobDispatcherTest {
         assertThat(reload(snippet).getLintStatus()).isEqualTo(LintStatus.VALID);
         verify(streams).publish("format-requests.printscript", request(snippet, 1));
         verify(streams).publish(anyString(), any());
+    }
+
+    // #16
+    @Test
+    void editingASnippetSendsAllItsTests() {
+        Snippet snippet = ready(ANA, "printscript");
+        Snippet other = ready(ANA, "printscript");
+        TestCase first = testCases.save(new TestCase(snippet, "a", List.of("1"), List.of("2")));
+        TestCase second = testCases.save(new TestCase(snippet, "b", List.of(), List.of()));
+        TestCase untouched = testCases.save(new TestCase(other, "c", List.of(), List.of()));
+        when(permissions.roleOf(ANA, snippet.getId())).thenReturn(Optional.of(Role.OWNER));
+
+        service.update(ANA, snippet.getId(), new SnippetRequest("Hola", "", null, "1.1", "nuevo"));
+        dispatcher.dispatch();
+
+        for (TestCase test : List.of(first, second)) {
+            assertThat(testCases.findById(test.getId()).orElseThrow().getLastStatus())
+                    .isEqualTo(TestStatus.PENDING);
+            verify(streams)
+                    .publish(
+                            "test-requests.printscript",
+                            new TestRequest(
+                                    snippet.getId(),
+                                    test.getId(),
+                                    2,
+                                    "codigo",
+                                    "1.1",
+                                    test.getInputs(),
+                                    test.getExpectedOutputs()));
+        }
+        assertThat(testCases.findById(untouched.getId()).orElseThrow().getLastStatus())
+                .isEqualTo(TestStatus.NOT_RUN);
+        clearInvocations(streams);
+        dispatcher.dispatch();
+        verifyNoInteractions(streams);
+    }
+
+    @Test
+    void ifTheFileIsMissingItsTestsEndWithAnError() {
+        Snippet snippet = ready(ANA, "printscript");
+        TestCase test = testCases.save(new TestCase(snippet, "a", List.of(), List.of()));
+        transaction.executeWithoutResult(status -> testCases.startRuns(snippet.getId()));
+        when(assets.get(any())).thenThrow(new ContentNotFoundException("archivos", null));
+
+        dispatcher.dispatch();
+        assertThat(testCases.findById(test.getId()).orElseThrow().getLastStatus())
+                .isEqualTo(TestStatus.ERROR);
     }
 
     @Test
