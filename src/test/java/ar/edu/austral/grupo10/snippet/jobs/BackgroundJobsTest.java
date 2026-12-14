@@ -10,8 +10,10 @@ import ar.edu.austral.grupo10.snippet.client.AssetClient;
 import ar.edu.austral.grupo10.snippet.client.LanguageClient;
 import ar.edu.austral.grupo10.snippet.client.Languages;
 import ar.edu.austral.grupo10.snippet.model.FormatStatus;
+import ar.edu.austral.grupo10.snippet.model.LanguageVersion;
 import ar.edu.austral.grupo10.snippet.model.LintStatus;
 import ar.edu.austral.grupo10.snippet.model.Snippet;
+import ar.edu.austral.grupo10.snippet.repository.LanguageVersionRepository;
 import ar.edu.austral.grupo10.snippet.repository.SnippetRepository;
 import java.time.Duration;
 import java.util.List;
@@ -53,6 +55,7 @@ class BackgroundJobsTest {
 
     @Autowired private BackgroundJobs jobs;
     @Autowired private SnippetRepository snippets;
+    @Autowired private LanguageVersionRepository versions;
     @Autowired private StringRedisTemplate redis;
     @MockitoBean private AssetClient assets;
     @MockitoBean private Languages languages;
@@ -143,6 +146,28 @@ class BackgroundJobsTest {
 
         awaitStatus(snippet, LintStatus.VALID);
         await().atMost(Duration.ofSeconds(20)).until(() -> payloads(RESULTS).isEmpty());
+    }
+
+    // #17. La revalidación se prueba en LanguageVersionsTest; acá, que el aviso llega.
+    @Test
+    void theVersionOfALanguageIsRegistered() {
+        redis.opsForStream().add("language-versions", Map.of("payload", "{\"language\":\"x\"}"));
+        redis.opsForStream()
+                .add(
+                        "language-versions",
+                        Map.of(
+                                "payload",
+                                "{\"language\":\"printscript\",\"implementationVersion\":\"3.2.0\"}"));
+
+        await().atMost(Duration.ofSeconds(20))
+                .untilAsserted(
+                        () ->
+                                assertThat(versions.findById("printscript"))
+                                        .get()
+                                        .extracting(LanguageVersion::getImplementationVersion)
+                                        .isEqualTo("3.2.0"));
+        await().atMost(Duration.ofSeconds(20)).until(() -> payloads("language-versions").isEmpty());
+        assertThat(versions.existsById("x")).isFalse();
     }
 
     // Una regla más larga que su columna: la base la rechaza siempre.

@@ -62,7 +62,7 @@ después, en el paquete `jobs`:
    revisión más.
 2. **Enviar.** `JobDispatcher` busca una vez por segundo lo que falta enviar y lo publica en
    `<operación>-requests.<lenguaje>` (`lint`, `format` o `test`).
-3. **Guardar.** `ResultConsumer` lee `<operación>-results`, guarda el resultado y recién ahí confirma.
+3. **Guardar.** `MessageConsumer` lee `<operación>-results`, guarda el resultado y recién ahí confirma.
 
 La lista de lo que falta es la base, no Redis. Así, pase lo que pase, se sigue desde donde quedó:
 
@@ -77,6 +77,11 @@ La lista de lo que falta es la base, no Redis. Así, pase lo que pase, se sigue 
 
 Al crear o editar un snippet, el linteo se hace en el momento, porque es uno solo y el usuario está esperando; el
 formateo va por la cola. El código formateado se guarda en un archivo aparte: el del usuario nunca se modifica.
+
+**Versión nueva de un lenguaje (#17).** Cada servicio de lenguaje avisa su versión al arrancar, por el stream
+`language-versions`. `LanguageVersions` la compara con la última guardada y, si cambió, deja `PENDING` el lint de
+todos los snippets de ese lenguaje. Antes espera 2 minutos sin avisos nuevos: durante un deploy conviven réplicas
+viejas y nuevas, y las viejas responderían con el motor anterior. Un reinicio con la misma versión no hace nada.
 
 Para sumar una operación se agrega una clase que implemente `BackgroundOperation`.
 
