@@ -140,6 +140,8 @@ public class SnippetService {
                             snippet.startLint();
                             snippet.finishLint(violations);
                             snippet.startFormat();
+                            // #16: corren después, en segundo plano. No afectan a la edición.
+                            testCases.startRuns(id);
                             return snippet;
                         });
         tryToDelete(() -> assets.delete(current.getContentId()));

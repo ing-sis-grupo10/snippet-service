@@ -25,6 +25,7 @@ import ar.edu.austral.grupo10.snippet.dto.TestCaseRequest;
 import ar.edu.austral.grupo10.snippet.model.Rule;
 import ar.edu.austral.grupo10.snippet.model.RuleKind;
 import ar.edu.austral.grupo10.snippet.model.Snippet;
+import ar.edu.austral.grupo10.snippet.model.TestStatus;
 import ar.edu.austral.grupo10.snippet.repository.SnippetRepository;
 import ar.edu.austral.grupo10.snippet.repository.TestCaseRepository;
 import ar.edu.austral.grupo10.snippet.repository.UserRulesRepository;
@@ -273,6 +274,25 @@ class SnippetServiceFailuresTest {
 
         assertThatThrownBy(() -> service.share(ANA, id, "auth0|beto")).isSameAs(DOWN);
         verify(permissions, never()).grant("auth0|beto", id, Role.READ);
+    }
+
+    // Alguien lo corre a mano y en el medio editan el snippet: ese resultado es del código viejo.
+    // Si
+    // se guardara, además, el test automático nunca correría.
+    @Test
+    void resultOfATestWhoseSnippetChangedWhileRunningIsNotSaved() {
+        UUID id = createOriginal();
+        UUID testId = tests.create(ANA, id, new TestCaseRequest("t", null, null)).id();
+        doAnswer(
+                        i -> {
+                            service.update(ANA, id, request("nuevo", "println(2);"));
+                            return new TestRunResult(true, List.of(), null);
+                        })
+                .when(language)
+                .runTest(anyString(), anyString(), any(), any());
+
+        assertThat(tests.run(ANA, id, testId).passed()).isTrue();
+        assertThat(tests.list(ANA, id).getFirst().lastStatus()).isEqualTo(TestStatus.PENDING);
     }
 
     @Test
