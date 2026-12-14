@@ -3,7 +3,7 @@
     "status": 200,
     "headers": {
       "Content-Type": "text/plain;charset=UTF-8",
-      "Content-Disposition": "attachment; filename=\"Hola\"; filename*=UTF-8''Hola"
+      "Content-Disposition": "attachment; filename=\"Hola.ps\"; filename*=UTF-8''Hola.ps"
     },
     "text": "println(1); // formateado"
   },
@@ -11,7 +11,7 @@
     "status": 200,
     "headers": {
       "Content-Type": "text/plain;charset=UTF-8",
-      "Content-Disposition": "attachment; filename=\"Hola\"; filename*=UTF-8''Hola"
+      "Content-Disposition": "attachment; filename=\"Hola.ps\"; filename*=UTF-8''Hola.ps"
     },
     "text": "println(1);"
   }

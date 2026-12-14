@@ -7,7 +7,9 @@ import ar.edu.austral.grupo10.snippet.model.Snippet;
 import java.util.List;
 import java.util.UUID;
 
-// El detalle: incluye el contenido, las violaciones de linteo y el rol de quien lo pide.
+// El detalle: incluye el contenido, las violaciones de linteo y el rol de quien lo pide. ownerName
+// es
+// null si no se pudo averiguar.
 public record SnippetDetail(
         UUID id,
         String name,
@@ -15,13 +17,14 @@ public record SnippetDetail(
         String language,
         String version,
         String ownerId,
+        String ownerName,
         String content,
         LintStatus lintStatus,
         FormatStatus formatStatus,
         List<ViolationResponse> violations,
         Role role) {
 
-    public static SnippetDetail from(Snippet snippet, String content, Role role) {
+    public static SnippetDetail from(Snippet snippet, String ownerName, String content, Role role) {
         return new SnippetDetail(
                 snippet.getId(),
                 snippet.getName(),
@@ -29,6 +32,7 @@ public record SnippetDetail(
                 snippet.getLanguage(),
                 snippet.getVersion(),
                 snippet.getOwnerId(),
+                ownerName,
                 content,
                 snippet.getLintStatus(),
                 snippet.getFormatStatus(),

@@ -1,6 +1,7 @@
 package ar.edu.austral.grupo10.snippet.client;
 
 import ar.edu.austral.grupo10.snippet.dto.UserResponse;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -91,6 +92,15 @@ public class PermissionClient {
     }
 
     public List<UserResponse> searchUsers(String search) {
+        return users("search", search);
+    }
+
+    // Los que no existen no vienen en la respuesta.
+    public List<UserResponse> usersById(Collection<String> ids) {
+        return users("ids", String.join(",", ids));
+    }
+
+    private List<UserResponse> users(String filter, String value) {
         UserResponse[] users =
                 ServiceCall.call(
                         SERVICE,
@@ -99,7 +109,7 @@ public class PermissionClient {
                                         .uri(
                                                 uri ->
                                                         uri.path("/users")
-                                                                .queryParam("search", search)
+                                                                .queryParam(filter, value)
                                                                 .build())
                                         .retrieve()
                                         .body(UserResponse[].class));

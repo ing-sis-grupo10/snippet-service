@@ -1,0 +1,15 @@
+{
+  "usersDown": true,
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/snippets/{snippetId}",
+      "user": "beto"
+    },
+    {
+      "method": "GET",
+      "path": "/snippets?relation=owned",
+      "user": "ana"
+    }
+  ]
+}

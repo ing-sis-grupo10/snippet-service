@@ -2,10 +2,12 @@ package ar.edu.austral.grupo10.snippet.service;
 
 import ar.edu.austral.grupo10.snippet.client.AssetClient;
 import ar.edu.austral.grupo10.snippet.client.LanguageClient;
+import ar.edu.austral.grupo10.snippet.client.LanguageRequestException;
 import ar.edu.austral.grupo10.snippet.client.Languages;
 import ar.edu.austral.grupo10.snippet.client.PermissionClient;
 import ar.edu.austral.grupo10.snippet.client.Relation;
 import ar.edu.austral.grupo10.snippet.client.Role;
+import ar.edu.austral.grupo10.snippet.client.ServiceUnavailableException;
 import ar.edu.austral.grupo10.snippet.dto.PageResponse;
 import ar.edu.austral.grupo10.snippet.dto.SnippetDetail;
 import ar.edu.austral.grupo10.snippet.dto.SnippetFile;
@@ -22,7 +24,9 @@ import ar.edu.austral.grupo10.snippet.repository.TestCaseRepository;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -57,6 +61,7 @@ public class SnippetService {
     private final PermissionClient permissions;
     private final Languages languages;
     private final RuleService rules;
+    private final UserService users;
 
     public SnippetService(
             SnippetRepository repository,
@@ -66,7 +71,8 @@ public class SnippetService {
             AssetClient assets,
             PermissionClient permissions,
             Languages languages,
-            RuleService rules) {
+            RuleService rules,
+            UserService users) {
         this.repository = repository;
         this.testCases = testCases;
         this.transaction = transaction;
@@ -75,6 +81,7 @@ public class SnippetService {
         this.permissions = permissions;
         this.languages = languages;
         this.rules = rules;
+        this.users = users;
     }
 
     // #1 y #3
@@ -99,7 +106,7 @@ public class SnippetService {
         snippet.finishLint(violations);
         // save ya es una transacción. Si falla no se limpia: no se sabe si la base llegó a
         // confirmar, y borrar el código de un snippet que existe es peor que dejar uno de más.
-        return SnippetDetail.from(repository.save(snippet), request.content(), Role.OWNER);
+        return detail(repository.save(snippet), request.content(), Role.OWNER);
     }
 
     private void prepare(String userId, UUID id, UUID contentId, String content) {
@@ -145,7 +152,7 @@ public class SnippetService {
                             return snippet;
                         });
         tryToDelete(() -> assets.delete(current.getContentId()));
-        return SnippetDetail.from(updated, request.content(), Role.OWNER);
+        return detail(updated, request.content(), Role.OWNER);
     }
 
     // #5: los IDs accesibles salen de permission-service; los filtros y el orden, de esta base.
@@ -161,18 +168,20 @@ public class SnippetService {
         if (ids.isEmpty()) {
             return PageResponse.from(Page.empty(sorted));
         }
-        Page<SnippetSummary> page =
-                repository
-                        .findAll(SnippetSpecifications.matching(ids, name, language, valid), sorted)
-                        .map(SnippetSummary::from);
-        return PageResponse.from(page);
+        Page<Snippet> page =
+                repository.findAll(
+                        SnippetSpecifications.matching(ids, name, language, valid), sorted);
+        // Los de toda la página en un solo pedido.
+        Map<String, String> owners =
+                users.names(page.map(Snippet::getOwnerId).stream().collect(Collectors.toSet()));
+        return PageResponse.from(page.map(s -> SnippetSummary.from(s, owners.get(s.getOwnerId()))));
     }
 
     // #6: OWNER o READ.
     public SnippetDetail get(String userId, UUID id) {
         Role role = access.requireRole(userId, id);
         Snippet snippet = find(id);
-        return SnippetDetail.from(snippet, assets.get(snippet.getContentId()), role);
+        return detail(snippet, assets.get(snippet.getContentId()), role);
     }
 
     // #13: OWNER o READ. Se formatea con las reglas del owner, lo descargue quien lo descargue. Si
@@ -181,7 +190,7 @@ public class SnippetService {
         access.requireRole(userId, id);
         Snippet snippet = find(id);
         if (formatted && snippet.getFormatStatus() == FormatStatus.DONE) {
-            return new SnippetFile(snippet.getName(), assets.get(snippet.getFormattedContentId()));
+            return new SnippetFile(fileName(snippet), assets.get(snippet.getFormattedContentId()));
         }
         String content = assets.get(snippet.getContentId());
         if (formatted) {
@@ -191,7 +200,21 @@ public class SnippetService {
                     rules.rulesFor(snippet.getOwnerId(), language, version, RuleKind.FORMAT);
             content = language.format(content, version, chosen);
         }
-        return new SnippetFile(snippet.getName(), content);
+        return new SnippetFile(fileName(snippet), content);
+    }
+
+    // Con la extensión del lenguaje. Si no responde, se descarga igual, sin ella.
+    private String fileName(Snippet snippet) {
+        String name = snippet.getName();
+        try {
+            String extension = languages.get(snippet.getLanguage()).info().extension();
+            return extension == null || name.endsWith("." + extension)
+                    ? name
+                    : name + "." + extension;
+        } catch (ServiceUnavailableException | LanguageRequestException e) {
+            LOG.warn("No se pudo saber la extensión de {}", snippet.getLanguage(), e);
+            return name;
+        }
     }
 
     // #7: solo el owner comparte; el otro usuario recibe permiso de lectura.
@@ -201,8 +224,7 @@ public class SnippetService {
             throw new BadRequestException("No podés compartir un snippet con vos mismo");
         }
         Snippet snippet = find(id);
-        SnippetDetail detail =
-                SnippetDetail.from(snippet, assets.get(snippet.getContentId()), Role.OWNER);
+        SnippetDetail detail = detail(snippet, assets.get(snippet.getContentId()), Role.OWNER);
         // Acá lo que confirma es el permiso: va último.
         permissions.grant(targetUserId, id, Role.READ);
         return detail;
@@ -222,6 +244,12 @@ public class SnippetService {
         if (snippet.getFormattedContentId() != null) {
             tryToDelete(() -> assets.delete(snippet.getFormattedContentId()));
         }
+    }
+
+    private SnippetDetail detail(Snippet snippet, String content, Role role) {
+        String ownerId = snippet.getOwnerId();
+        String ownerName = users.names(Set.of(ownerId)).get(ownerId);
+        return SnippetDetail.from(snippet, ownerName, content, role);
     }
 
     private Snippet find(UUID id) {
