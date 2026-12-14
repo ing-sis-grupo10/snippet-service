@@ -6,3 +6,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
+
+# Los trabajos en segundo plano necesitan Redis: solo los prende BackgroundJobsTest.
+background-jobs:
+  enabled: false

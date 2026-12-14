@@ -1,0 +1,9 @@
+{
+  "operation": "lint",
+  "revision": "current",
+  "result": {
+    "status": "FAILED",
+    "violations": [],
+    "error": "No se pudo"
+  }
+}

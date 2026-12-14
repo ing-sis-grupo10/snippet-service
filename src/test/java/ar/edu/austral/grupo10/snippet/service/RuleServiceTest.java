@@ -29,6 +29,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // Con qué reglas se le pide al lenguaje que procese cada snippet. Lo que responde la API está en
 // cases/rules.
@@ -44,6 +45,7 @@ class RuleServiceTest {
     @Autowired private RuleService rules;
     @Autowired private SnippetService service;
     @Autowired private SnippetRepository snippets;
+    @Autowired private TransactionTemplate transaction;
 
     @Autowired private UserRulesRepository repository;
     @MockitoBean private AssetClient assets;
@@ -109,11 +111,12 @@ class RuleServiceTest {
     @Test
     void savingTwiceAtOnceDoesNotFail() {
         UserRulesRepository busy = mock(UserRulesRepository.class);
-        when(busy.save(any()))
+        when(busy.saveAndFlush(any()))
                 .thenThrow(new DataIntegrityViolationException("clave repetida"))
                 .thenReturn(null);
 
-        new RuleService(busy, languages).save(ANA, "printscript", RuleKind.LINT, List.of(NAMING));
-        verify(busy, times(2)).save(any());
+        new RuleService(busy, snippets, transaction, languages)
+                .save(ANA, "printscript", RuleKind.LINT, List.of(NAMING));
+        verify(busy, times(2)).saveAndFlush(any());
     }
 }

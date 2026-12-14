@@ -9,6 +9,7 @@ operación sobre los snippets y guarda sus datos, su estado y sus tests. Lo dem�
 | permission-service | Saber qué rol tiene el usuario sobre un snippet (`OWNER` o `READ`) y buscar usuarios |
 | asset-service | Guardar el código de los snippets |
 | Servicios de lenguaje (hoy, printscript-service) | Validar, lintear, formatear y testear el código |
+| Redis | La cola por la que se les piden los trabajos en segundo plano |
 
 Los endpoints están en `snippet-searcher-infra/docs/contracts.md`.
 
@@ -25,9 +26,9 @@ Los endpoints están en `snippet-searcher-infra/docs/contracts.md`.
 ./gradlew check     # tests + Spotless + Checkstyle + SpotBugs + cobertura (mínimo 80%)
 ```
 
-Los tests usan una base H2 en memoria y simulan los demás servicios. El único que necesita Docker es
-`MigrationsTest`, que prueba las migraciones contra un PostgreSQL real: si Docker está apagado se saltea, y en el
-CI corre siempre.
+Los tests usan una base H2 en memoria y simulan los demás servicios. Solo dos necesitan Docker: `MigrationsTest`,
+que prueba las migraciones contra un PostgreSQL real, y `BackgroundJobsTest`, que prueba la cola contra un Redis
+real. Si Docker está apagado se saltean, y en el CI corren siempre.
 
 ## Configuración
 
@@ -39,6 +40,7 @@ CI corre siempre.
 | `PERMISSION_SERVICE_URL` | URL de permission-service | `http://localhost:8081` |
 | `PRINTSCRIPT_SERVICE_URL` | URL de printscript-service | `http://localhost:8083` |
 | `ASSET_SERVICE_URL` | URL de asset-service | `http://localhost:8084/v1/asset` |
+| `SPRING_DATA_REDIS_HOST`, `SPRING_DATA_REDIS_PORT` | Redis, para los trabajos en segundo plano | `localhost`, `6379` |
 | `CORS_ALLOWED_ORIGINS` | Páginas de **otro** dominio que pueden usar la API, separadas por coma. La UI en el mismo dominio no la necesita | `http://localhost:5173` |
 
 ### Operaciones que tocan varios servicios
@@ -49,6 +51,32 @@ algo se corta antes de confirmar, no pasó nada. El porqué está en el `report.
 
 Nunca se llama a otro servicio con una transacción abierta: lo controla
 `noDatabaseConnectionIsHeldWhileCallingOtherServices`.
+
+### Trabajos en segundo plano
+
+Cambiar una regla obliga a reprocesar todos los snippets del usuario en ese lenguaje (#12 y #15), y puede tardar.
+Por eso el pedido solo guarda y responde; el resto pasa después, en el paquete `jobs`:
+
+1. **Marcar.** En la misma transacción se guardan las reglas y los snippets pasan a `PENDING`, con una revisión más.
+2. **Enviar.** `JobDispatcher` busca una vez por segundo lo que falta enviar y lo publica en
+   `lint-requests.<lenguaje>` o `format-requests.<lenguaje>`.
+3. **Guardar.** `ResultConsumer` lee `lint-results` y `format-results`, guarda el resultado y recién ahí confirma.
+
+La lista de lo que falta es la base, no Redis. Así, pase lo que pase, se sigue desde donde quedó:
+
+| Si pasa esto | Qué ocurre |
+|---|---|
+| Redis está caído | La regla se guarda igual. Los snippets quedan `PENDING` y se envían cuando vuelve |
+| El servicio se reinicia a la mitad | Al arrancar envía lo que faltaba y lee los resultados que llegaron mientras tanto |
+| El usuario cambia las reglas otra vez | Sube la revisión: los resultados de la anterior se descartan |
+| Un resultado llega dos veces | El segundo se descarta: el snippet ya no está `PENDING` |
+| Falta el archivo de un snippet, o el lenguaje no puede procesarlo | Ese queda `FAILED` y los demás siguen |
+| Un mensaje se pierde | A los 10 minutos sin respuesta se envía de nuevo |
+
+Al crear o editar un snippet, el linteo se hace en el momento, porque es uno solo y el usuario está esperando; el
+formateo va por la cola. El código formateado se guarda en un archivo aparte: el del usuario nunca se modifica.
+
+Para sumar una operación se agrega una clase que implemente `BackgroundOperation`.
 
 ### Cambiar las tablas
 

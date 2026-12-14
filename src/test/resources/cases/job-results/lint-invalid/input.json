@@ -1,0 +1,16 @@
+{
+  "operation": "lint",
+  "revision": "current",
+  "result": {
+    "status": "INVALID",
+    "violations": [
+      {
+        "rule": "naming",
+        "message": "No respeta camel",
+        "line": 2,
+        "column": 5
+      }
+    ],
+    "error": null
+  }
+}

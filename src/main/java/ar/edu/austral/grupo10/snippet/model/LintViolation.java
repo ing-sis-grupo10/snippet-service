@@ -7,7 +7,7 @@ import jakarta.persistence.Embeddable;
 @Embeddable
 public class LintViolation {
 
-    @Column(nullable = false)
+    // Vacía si es un error de sintaxis.
     private String rule;
 
     // Lo escribe cada lenguaje: no se sabe qué tan largo puede ser.

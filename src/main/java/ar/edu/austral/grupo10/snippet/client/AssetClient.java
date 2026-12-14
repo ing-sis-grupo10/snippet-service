@@ -4,6 +4,7 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
 // Guarda el código en el asset-service de la cátedra. Un contenido nunca se pisa: cada versión del
@@ -35,11 +36,16 @@ public class AssetClient {
     public String get(UUID contentId) {
         return ServiceCall.call(
                 SERVICE,
-                () ->
-                        client.get()
+                () -> {
+                    try {
+                        return client.get()
                                 .uri("/{container}/{key}", CONTAINER, contentId)
                                 .retrieve()
-                                .body(String.class));
+                                .body(String.class);
+                    } catch (HttpClientErrorException.NotFound e) {
+                        throw new ContentNotFoundException(SERVICE, e);
+                    }
+                });
     }
 
     public void delete(UUID contentId) {

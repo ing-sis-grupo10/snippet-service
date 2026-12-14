@@ -54,7 +54,7 @@ class MigrationsTest {
                         "1.1");
         snippet.finishLint(
                 List.of(
-                        new LintViolation("regla", "segunda", 2, 1),
+                        new LintViolation(null, "error de sintaxis", 2, 1),
                         new LintViolation("regla", "m".repeat(2000), 1, 9),
                         new LintViolation("regla", "primera", 1, 5)));
         snippets.save(snippet);

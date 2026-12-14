@@ -1,0 +1,11 @@
+{
+  "lintStatus": "INVALID",
+  "violations": [
+    {
+      "rule": null,
+      "message": "Se esperaba ';'",
+      "line": 1,
+      "column": 9
+    }
+  ]
+}
