@@ -194,6 +194,43 @@ class SnippetServiceFailuresTest {
         assertThat(detail.content()).isEqualTo("println(2);");
     }
 
+    private void markAsFormatted(UUID id) {
+        UUID formatted = UUID.randomUUID();
+        files.put(formatted, "formateado");
+        Snippet snippet = repository.findById(id).orElseThrow();
+        snippet.finishFormat(formatted);
+        repository.save(snippet);
+    }
+
+    @Test
+    void theFormattedFileIsDownloadedWithoutFormattingAgain() {
+        UUID id = createOriginal();
+        markAsFormatted(id);
+
+        assertThat(service.download(ANA, id, true).content()).isEqualTo("formateado");
+        assertThat(service.download(ANA, id, false).content()).isEqualTo("println(1);");
+        verify(language, never()).format(anyString(), anyString(), any());
+    }
+
+    // El archivo formateado es del código anterior: no se puede descargar como si fuera del nuevo.
+    @Test
+    void afterAnUpdateTheOldFormattedFileIsNotUsed() {
+        UUID id = createOriginal();
+        markAsFormatted(id);
+        service.update(ANA, id, request("nuevo", "println(2);"));
+
+        service.download(ANA, id, true);
+        verify(language).format("println(2);", "1.1", List.of());
+    }
+
+    @Test
+    void deleteAlsoRemovesTheFormattedFile() {
+        UUID id = createOriginal();
+        markAsFormatted(id);
+        service.delete(ANA, id);
+        assertThat(files).isEmpty();
+    }
+
     @Test
     void updateThatCannotSaveTheFileKeepsTheOriginal() {
         UUID id = createOriginal();

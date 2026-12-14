@@ -1,0 +1,9 @@
+{
+  "operation": "format",
+  "revision": "current",
+  "result": {
+    "status": "DONE",
+    "content": "nuevo formateado",
+    "error": null
+  }
+}

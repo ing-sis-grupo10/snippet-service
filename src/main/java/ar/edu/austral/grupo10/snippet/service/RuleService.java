@@ -6,6 +6,7 @@ import ar.edu.austral.grupo10.snippet.client.RuleDefinition;
 import ar.edu.austral.grupo10.snippet.model.Rule;
 import ar.edu.austral.grupo10.snippet.model.RuleKind;
 import ar.edu.austral.grupo10.snippet.model.UserRules;
+import ar.edu.austral.grupo10.snippet.repository.SnippetRepository;
 import ar.edu.austral.grupo10.snippet.repository.UserRulesRepository;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // #11 y #14. Qué reglas hay y qué valores aceptan lo define cada lenguaje en su catálogo. Acá solo
 // se guarda lo que eligió cada usuario.
@@ -21,10 +23,18 @@ import org.springframework.stereotype.Service;
 public class RuleService {
 
     private final UserRulesRepository repository;
+    private final SnippetRepository snippets;
+    private final TransactionTemplate transaction;
     private final Languages languages;
 
-    public RuleService(UserRulesRepository repository, Languages languages) {
+    public RuleService(
+            UserRulesRepository repository,
+            SnippetRepository snippets,
+            TransactionTemplate transaction,
+            Languages languages) {
         this.repository = repository;
+        this.snippets = snippets;
+        this.transaction = transaction;
         this.languages = languages;
     }
 
@@ -46,11 +56,25 @@ public class RuleService {
         language.checkRules(kind, language.info().defaultVersion(), rules);
         UserRules updated = new UserRules(id(userId, language, kind), rules);
         try {
-            repository.save(updated);
+            replace(updated);
         } catch (DataIntegrityViolationException e) {
             // Dos pedidos crearon la fila a la vez. Ahora ya existe, así que se reemplaza.
-            repository.save(updated);
+            replace(updated);
         }
+    }
+
+    // #12 y #15. Las reglas nuevas y los snippets por reprocesar se guardan juntos: no puede quedar
+    // una cosa sin la otra. Del resto se ocupa JobDispatcher, en segundo plano.
+    private void replace(UserRules updated) {
+        UserRules.Id id = updated.getId();
+        transaction.executeWithoutResult(
+                status -> {
+                    repository.saveAndFlush(updated);
+                    switch (id.kind()) {
+                        case LINT -> snippets.startLint(id.userId(), id.language());
+                        case FORMAT -> snippets.startFormat(id.userId(), id.language());
+                    }
+                });
     }
 
     // Las que se usan para procesar un snippet del usuario. Si el snippet es de una versión

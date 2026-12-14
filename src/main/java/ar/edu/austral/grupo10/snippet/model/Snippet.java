@@ -55,6 +55,18 @@ public class Snippet {
     @Column(name = "format_revision", nullable = false)
     private int formatRevision;
 
+    // El archivo con el código formateado. Solo vale si formatStatus es DONE: mientras se vuelve a
+    // formatear queda el anterior, para poder borrarlo al reemplazarlo.
+    @Column(name = "formatted_content_id")
+    private UUID formattedContentId;
+
+    // Cuándo se envió a la cola el trabajo de la revisión actual; null si falta enviarlo.
+    @Column(name = "lint_sent_at")
+    private Instant lintSentAt;
+
+    @Column(name = "format_sent_at")
+    private Instant formatSentAt;
+
     @ElementCollection
     @CollectionTable(name = "lint_violation", joinColumns = @JoinColumn(name = "snippet_id"))
     @OrderBy("line, column")
@@ -99,17 +111,46 @@ public class Snippet {
         this.updatedAt = Instant.now();
     }
 
-    // Cada linteo nuevo sube la revisión: así, cuando sea asíncrono, se descartan resultados
-    // viejos.
+    // Cada linteo nuevo sube la revisión: así se descartan los resultados viejos que lleguen
+    // después.
     public void startLint() {
         this.lintStatus = LintStatus.PENDING;
         this.lintRevision++;
+        this.lintSentAt = null;
+    }
+
+    public boolean isLintPending(int revision) {
+        return lintStatus == LintStatus.PENDING && lintRevision == revision;
     }
 
     public void finishLint(List<LintViolation> found) {
         this.violations.clear();
         this.violations.addAll(found);
         this.lintStatus = found.isEmpty() ? LintStatus.VALID : LintStatus.INVALID;
+    }
+
+    public void failLint() {
+        this.violations.clear();
+        this.lintStatus = LintStatus.FAILED;
+    }
+
+    public void startFormat() {
+        this.formatStatus = FormatStatus.PENDING;
+        this.formatRevision++;
+        this.formatSentAt = null;
+    }
+
+    public boolean isFormatPending(int revision) {
+        return formatStatus == FormatStatus.PENDING && formatRevision == revision;
+    }
+
+    public void finishFormat(UUID contentId) {
+        this.formattedContentId = contentId;
+        this.formatStatus = FormatStatus.DONE;
+    }
+
+    public void failFormat() {
+        this.formatStatus = FormatStatus.FAILED;
     }
 
     public UUID getId() {
@@ -154,6 +195,10 @@ public class Snippet {
 
     public int getFormatRevision() {
         return formatRevision;
+    }
+
+    public UUID getFormattedContentId() {
+        return formattedContentId;
     }
 
     public List<LintViolation> getViolations() {

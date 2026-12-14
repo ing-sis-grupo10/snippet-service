@@ -1,0 +1,9 @@
+{
+  "operation": "lint",
+  "revision": "old",
+  "result": {
+    "status": "VALID",
+    "violations": [],
+    "error": null
+  }
+}

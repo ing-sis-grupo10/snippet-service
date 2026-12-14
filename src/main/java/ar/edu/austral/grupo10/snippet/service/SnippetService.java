@@ -11,6 +11,7 @@ import ar.edu.austral.grupo10.snippet.dto.SnippetDetail;
 import ar.edu.austral.grupo10.snippet.dto.SnippetFile;
 import ar.edu.austral.grupo10.snippet.dto.SnippetRequest;
 import ar.edu.austral.grupo10.snippet.dto.SnippetSummary;
+import ar.edu.austral.grupo10.snippet.model.FormatStatus;
 import ar.edu.austral.grupo10.snippet.model.LintViolation;
 import ar.edu.austral.grupo10.snippet.model.Rule;
 import ar.edu.austral.grupo10.snippet.model.RuleKind;
@@ -129,7 +130,7 @@ public class SnippetService {
         Snippet updated =
                 transaction.execute(
                         status -> {
-                            Snippet snippet = find(id);
+                            Snippet snippet = findForUpdate(id);
                             snippet.update(
                                     contentId,
                                     request.name(),
@@ -138,6 +139,7 @@ public class SnippetService {
                                     request.version());
                             snippet.startLint();
                             snippet.finishLint(violations);
+                            snippet.startFormat();
                             return snippet;
                         });
         tryToDelete(() -> assets.delete(current.getContentId()));
@@ -171,11 +173,14 @@ public class SnippetService {
         return SnippetDetail.from(snippet, assets.get(snippet.getContentId()), role);
     }
 
-    // #13: OWNER o READ. Se formatea con las reglas del owner, lo descargue quien lo descargue. Se
-    // calcula en el momento y no se guarda; con el #12, si ya está listo, se usa ese.
+    // #13: OWNER o READ. Se formatea con las reglas del owner, lo descargue quien lo descargue. Si
+    // todavía no se formateó en segundo plano, se calcula en el momento.
     public SnippetFile download(String userId, UUID id, boolean formatted) {
         access.requireRole(userId, id);
         Snippet snippet = find(id);
+        if (formatted && snippet.getFormatStatus() == FormatStatus.DONE) {
+            return new SnippetFile(snippet.getName(), assets.get(snippet.getFormattedContentId()));
+        }
         String content = assets.get(snippet.getContentId());
         if (formatted) {
             LanguageClient language = languages.get(snippet.getLanguage());
@@ -212,15 +217,22 @@ public class SnippetService {
                 });
         tryToDelete(() -> permissions.deleteBySnippet(id));
         tryToDelete(() -> assets.delete(snippet.getContentId()));
+        if (snippet.getFormattedContentId() != null) {
+            tryToDelete(() -> assets.delete(snippet.getFormattedContentId()));
+        }
     }
 
     private Snippet find(UUID id) {
         return repository.findById(id).orElseThrow(() -> new SnippetNotFoundException(id));
     }
 
+    private Snippet findForUpdate(UUID id) {
+        return repository.findForUpdate(id).orElseThrow(() -> new SnippetNotFoundException(id));
+    }
+
     // Valida el código y devuelve lo que encontró el linter con las reglas del owner, que es quien
-    // lo crea o lo edita. Por ahora el linteo es sincrónico; con Redis Streams (#15) pasa a segundo
-    // plano.
+    // lo crea o lo edita. Es un solo snippet y el usuario está esperando, así que se hace en el
+    // momento; a la cola van los linteos de muchos snippets a la vez.
     private List<LintViolation> check(
             String ownerId, LanguageClient language, SnippetRequest request) {
         String version = request.version();

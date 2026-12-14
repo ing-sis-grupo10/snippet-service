@@ -54,6 +54,14 @@ class ClientsTest {
     }
 
     @Test
+    void aFileThatIsMissingIsNotTheSameAsAServiceThatIsDown() {
+        AssetClient client = new AssetClient(builder, "http://asset");
+        server.expect(anything()).andRespond(withStatus(HttpStatus.NOT_FOUND));
+
+        assertThatThrownBy(() -> client.get(ID)).isInstanceOf(ContentNotFoundException.class);
+    }
+
+    @Test
     void permissionClientTalksToPermissionService() {
         PermissionClient client = new PermissionClient(builder, "http://perm");
         server.expect(requestTo("http://perm/permissions"))
