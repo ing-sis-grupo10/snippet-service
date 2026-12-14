@@ -1,0 +1,23 @@
+{
+  "requests": [
+    {
+      "user": "beto",
+      "method": "POST",
+      "path": "/snippets/{snippetId}/tests",
+      "body": {
+        "name": "Saluda",
+        "inputs": [
+          "Juan"
+        ],
+        "expectedOutputs": [
+          "Hola Juan"
+        ]
+      }
+    },
+    {
+      "user": "ana",
+      "method": "GET",
+      "path": "/snippets/{snippetId}/tests"
+    }
+  ]
+}

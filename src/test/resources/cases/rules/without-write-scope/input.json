@@ -1,0 +1,21 @@
+{
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/rules/lint?language=printscript",
+      "user": "ana",
+      "scopes": [
+        "read:snippets"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/rules/lint?language=printscript",
+      "user": "ana",
+      "scopes": [
+        "read:snippets"
+      ],
+      "body": []
+    }
+  ]
+}

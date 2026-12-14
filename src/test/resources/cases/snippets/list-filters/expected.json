@@ -1,0 +1,20 @@
+[
+  {
+    "status": 200,
+    "body": {
+      "totalElements": 1,
+      "content": [
+        {
+          "name": "Hola"
+        }
+      ]
+    }
+  },
+  {
+    "status": 200,
+    "body": {
+      "totalElements": 0,
+      "content": []
+    }
+  }
+]

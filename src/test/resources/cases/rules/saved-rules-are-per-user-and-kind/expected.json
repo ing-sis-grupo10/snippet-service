@@ -1,0 +1,66 @@
+[
+  {
+    "status": 202
+  },
+  {
+    "status": 200,
+    "body": [
+      {
+        "name": "naming",
+        "description": "Nombres",
+        "type": "enum",
+        "options": [
+          "camel",
+          "snake"
+        ],
+        "enabled": true,
+        "value": "snake"
+      },
+      {
+        "name": "read_input",
+        "description": "readInput",
+        "type": "flag",
+        "options": [],
+        "enabled": true,
+        "value": null
+      }
+    ]
+  },
+  {
+    "status": 200,
+    "body": [
+      {
+        "name": "indent",
+        "description": "Indentación",
+        "type": "number",
+        "options": [],
+        "enabled": true,
+        "value": 2
+      }
+    ]
+  },
+  {
+    "status": 200,
+    "body": [
+      {
+        "name": "naming",
+        "description": "Nombres",
+        "type": "enum",
+        "options": [
+          "camel",
+          "snake"
+        ],
+        "enabled": true,
+        "value": "camel"
+      },
+      {
+        "name": "read_input",
+        "description": "readInput",
+        "type": "flag",
+        "options": [],
+        "enabled": true,
+        "value": null
+      }
+    ]
+  }
+]

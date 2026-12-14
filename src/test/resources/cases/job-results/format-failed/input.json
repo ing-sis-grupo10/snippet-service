@@ -1,0 +1,9 @@
+{
+  "operation": "format",
+  "revision": "current",
+  "result": {
+    "status": "FAILED",
+    "content": null,
+    "error": "No se pudo"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "lintStatus": "PENDING",
+  "violations": [
+    {
+      "rule": "vieja",
+      "message": "De antes",
+      "line": 1,
+      "column": 1
+    }
+  ]
+}

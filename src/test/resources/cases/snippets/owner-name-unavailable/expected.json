@@ -1,0 +1,20 @@
+[
+  {
+    "status": 200,
+    "body": {
+      "ownerId": "auth0|ana",
+      "ownerName": null
+    }
+  },
+  {
+    "status": 200,
+    "body": {
+      "content": [
+        {
+          "ownerId": "auth0|ana",
+          "ownerName": null
+        }
+      ]
+    }
+  }
+]

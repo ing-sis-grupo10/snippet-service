@@ -1,3 +1,46 @@
 spring:
   application:
     name: snippet-service
+  jpa:
+    # Las tablas las crea Flyway (db/migration). Hibernate solo controla que coincidan con las entidades.
+    hibernate:
+      ddl-auto: validate
+    # Prendido, cada pedido retiene una conexión a la base hasta terminar de responder.
+    open-in-view: false
+  # Para todas las llamadas a otros servicios: si uno se cuelga, no se lo espera para siempre.
+  # read-timeout tiene que superar el límite de ejecución de los lenguajes (5 segundos).
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 10s
+  # Los mensajes de validación, siempre en español.
+  web:
+    locale: es
+    locale-resolver: fixed
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: https://${AUTH0_DOMAIN}/
+          audiences: ${AUTH0_AUDIENCE}
+
+# URLs de los otros servicios. Los valores por defecto sirven para correrlo en local con el compose.
+services:
+  permission:
+    url: ${PERMISSION_SERVICE_URL:http://localhost:8081}
+  asset:
+    url: ${ASSET_SERVICE_URL:http://localhost:8084/v1/asset}
+
+# Los lenguajes disponibles. Agregar uno es sumar su URL acá, o con la variable LANGUAGES_<LENGUAJE>_URL.
+languages:
+  printscript:
+    url: ${PRINTSCRIPT_SERVICE_URL:http://localhost:8083}
+
+# nginx recibe HTTPS y nos habla por HTTP: con esto se usa el protocolo original. Sin esto, la UI en
+# el mismo dominio parecería venir de otro y CORS la rechazaría.
+server:
+  forward-headers-strategy: native
+
+# Solo hace falta para una UI en otro dominio, como la que corre en local. Separados por coma.
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}

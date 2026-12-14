@@ -1,0 +1,19 @@
+[
+  {
+    "status": 200,
+    "body": [
+      {
+        "language": "printscript",
+        "versions": [
+          "1.0",
+          "1.1"
+        ],
+        "defaultVersion": "1.1",
+        "extension": "ps"
+      }
+    ]
+  },
+  {
+    "status": 401
+  }
+]

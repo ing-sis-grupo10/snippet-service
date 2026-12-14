@@ -1,0 +1,36 @@
+{
+  "requests": [
+    {
+      "user": "ana",
+      "method": "POST",
+      "path": "/snippets/{snippetId}/tests",
+      "body": {
+        "name": "Saluda",
+        "inputs": [
+          "Juan"
+        ],
+        "expectedOutputs": [
+          "Hola Juan"
+        ]
+      }
+    },
+    {
+      "user": "ana",
+      "method": "PUT",
+      "path": "/snippets/{snippetId}/tests/{testId}",
+      "body": {
+        "name": "Otro"
+      }
+    },
+    {
+      "user": "ana",
+      "method": "DELETE",
+      "path": "/snippets/{snippetId}/tests/{testId}"
+    },
+    {
+      "user": "ana",
+      "method": "GET",
+      "path": "/snippets/{snippetId}/tests"
+    }
+  ]
+}

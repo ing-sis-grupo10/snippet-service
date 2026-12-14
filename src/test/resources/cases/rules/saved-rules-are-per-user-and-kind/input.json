@@ -1,0 +1,31 @@
+{
+  "requests": [
+    {
+      "method": "PUT",
+      "path": "/rules/lint?language=printscript",
+      "user": "ana",
+      "body": [
+        {
+          "name": "naming",
+          "enabled": true,
+          "value": "snake"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/rules/lint?language=printscript",
+      "user": "ana"
+    },
+    {
+      "method": "GET",
+      "path": "/rules/format?language=printscript",
+      "user": "ana"
+    },
+    {
+      "method": "GET",
+      "path": "/rules/lint?language=printscript",
+      "user": "beto"
+    }
+  ]
+}

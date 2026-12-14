@@ -1,0 +1,14 @@
+{
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/rules/lint?language=printscript",
+      "user": "ana"
+    },
+    {
+      "method": "GET",
+      "path": "/rules/format?language=printscript",
+      "user": "ana"
+    }
+  ]
+}

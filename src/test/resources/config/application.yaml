@@ -1,0 +1,12 @@
+# Los tests usan H2 en memoria, con las tablas que arma Hibernate. Las migraciones se prueban contra
+# un PostgreSQL real en MigrationsTest.
+spring:
+  flyway:
+    enabled: false
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+# Los trabajos en segundo plano necesitan Redis: solo los prende BackgroundJobsTest.
+background-jobs:
+  enabled: false

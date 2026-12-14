@@ -1,0 +1,15 @@
+{
+  "formatted": "println(1); // formateado",
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/snippets/{snippetId}/download?formatted=true",
+      "user": "beto"
+    },
+    {
+      "method": "GET",
+      "path": "/snippets/{snippetId}/download?formatted=false",
+      "user": "beto"
+    }
+  ]
+}

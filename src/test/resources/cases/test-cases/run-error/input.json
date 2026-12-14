@@ -1,0 +1,33 @@
+{
+  "runResult": {
+    "passed": false,
+    "outputs": [],
+    "error": "Faltan inputs"
+  },
+  "requests": [
+    {
+      "user": "ana",
+      "method": "POST",
+      "path": "/snippets/{snippetId}/tests",
+      "body": {
+        "name": "Saluda",
+        "inputs": [
+          "Juan"
+        ],
+        "expectedOutputs": [
+          "Hola Juan"
+        ]
+      }
+    },
+    {
+      "user": "beto",
+      "method": "POST",
+      "path": "/snippets/{snippetId}/tests/{testId}/run"
+    },
+    {
+      "user": "beto",
+      "method": "GET",
+      "path": "/snippets/{snippetId}/tests"
+    }
+  ]
+}

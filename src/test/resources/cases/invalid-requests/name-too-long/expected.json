@@ -1,0 +1,6 @@
+{
+  "status": 400,
+  "body": {
+    "message": "name: el tamaño debe estar entre 0 y 255"
+  }
+}

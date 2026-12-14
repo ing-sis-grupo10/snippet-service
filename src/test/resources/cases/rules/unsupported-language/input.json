@@ -1,0 +1,9 @@
+{
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/rules/lint?language=python",
+      "user": "ana"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "rulesError": "La regla nope no existe",
+  "requests": [
+    {
+      "method": "PUT",
+      "path": "/rules/lint?language=printscript",
+      "user": "ana",
+      "body": [
+        {
+          "name": "nope",
+          "enabled": true
+        }
+      ]
+    }
+  ]
+}

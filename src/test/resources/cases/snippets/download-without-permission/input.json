@@ -1,0 +1,9 @@
+{
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/snippets/{snippetId}/download",
+      "user": "carla"
+    }
+  ]
+}
