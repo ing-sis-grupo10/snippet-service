@@ -4,16 +4,22 @@ import ar.edu.austral.grupo10.snippet.client.Relation;
 import ar.edu.austral.grupo10.snippet.dto.PageResponse;
 import ar.edu.austral.grupo10.snippet.dto.ShareRequest;
 import ar.edu.austral.grupo10.snippet.dto.SnippetDetail;
+import ar.edu.austral.grupo10.snippet.dto.SnippetFile;
 import ar.edu.austral.grupo10.snippet.dto.SnippetRequest;
 import ar.edu.austral.grupo10.snippet.dto.SnippetSummary;
 import ar.edu.austral.grupo10.snippet.service.BadRequestException;
 import ar.edu.austral.grupo10.snippet.service.SnippetService;
 import jakarta.validation.Valid;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -31,6 +37,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/snippets")
 public class SnippetController {
+
+    private static final MediaType TEXT =
+            new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8);
 
     private final SnippetService service;
 
@@ -70,6 +79,23 @@ public class SnippetController {
     @GetMapping("/{id}")
     public SnippetDetail get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         return service.get(jwt.getSubject(), id);
+    }
+
+    // Content-Disposition: attachment le dice al navegador que lo guarde en vez de mostrarlo.
+    @GetMapping("/{id}/download")
+    public ResponseEntity<String> download(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "false") boolean formatted) {
+        SnippetFile file = service.download(jwt.getSubject(), id, formatted);
+        ContentDisposition disposition =
+                ContentDisposition.attachment()
+                        .filename(file.name(), StandardCharsets.UTF_8)
+                        .build();
+        return ResponseEntity.ok()
+                .contentType(TEXT)
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .body(file.content());
     }
 
     @PostMapping("/{id}/share")

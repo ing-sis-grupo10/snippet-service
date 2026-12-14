@@ -1,0 +1,10 @@
+{
+  "languageDown": true,
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/snippets/{snippetId}/download?formatted=true",
+      "user": "ana"
+    }
+  ]
+}

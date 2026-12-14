@@ -125,6 +125,19 @@ class LanguagesTest {
     }
 
     @Test
+    void formats() {
+        server.expect(requestTo("http://ps/format"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("{\"content\":\"println( 1 );\",\"version\":\"1.1\"}"))
+                .andRespond(
+                        withSuccess("{\"content\":\"println(1);\"}", MediaType.APPLICATION_JSON));
+
+        assertThat(languages.get("printscript").format("println( 1 );", "1.1"))
+                .isEqualTo("println(1);");
+        server.verify();
+    }
+
+    @Test
     void lintsAndRunsTests() {
         respond(
                 "http://ps/lint",
