@@ -3,14 +3,17 @@ package ar.edu.austral.grupo10.snippet.jobs;
 import ar.edu.austral.grupo10.snippet.client.ContentNotFoundException;
 import ar.edu.austral.grupo10.snippet.client.LanguageRequestException;
 import ar.edu.austral.grupo10.snippet.client.ServiceUnavailableException;
+import ar.edu.austral.grupo10.snippet.config.RequestIdFilter;
 import ar.edu.austral.grupo10.snippet.model.PendingJob;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 
 // Manda a la cola lo que en la base figura como pendiente. La base es la que sabe qué falta: si
@@ -47,7 +50,9 @@ class JobDispatcher {
             if (unavailable.contains(job.language())) {
                 continue;
             }
-            try {
+            // Nadie pidió este trabajo por HTTP: se le da un identificador propio.
+            String id = UUID.randomUUID().toString();
+            try (var ignored = MDC.putCloseable(RequestIdFilter.MDC_KEY, id)) {
                 send(operation, job);
             } catch (ContentNotFoundException | LanguageRequestException e) {
                 // El problema es de este snippet: se lo saltea, para no frenar al resto.
