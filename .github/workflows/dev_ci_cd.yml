@@ -60,4 +60,5 @@ jobs:
           script: |
             set -e
             echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u "${{ secrets.GHCR_USERNAME }}" --password-stdin
-            docker service update --with-registry-auth --image ghcr.io/ing-sis-grupo10/snippet-service:dev snippet_snippet-service
+            # Por commit y no por "dev": Swarm solo reemplaza las copias si cambia el nombre de la imagen.
+            docker service update --with-registry-auth --image ghcr.io/ing-sis-grupo10/snippet-service:${{ github.sha }} snippet_snippet-service
