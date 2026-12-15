@@ -1,9 +1,11 @@
 package ar.edu.austral.grupo10.snippet.jobs;
 
+import ar.edu.austral.grupo10.snippet.config.RequestIdFilter;
 import java.util.Optional;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.data.redis.connection.stream.MapRecord;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
@@ -34,8 +36,11 @@ class MessageConsumer<M extends StreamMessage> {
         stream.next()
                 .ifPresent(
                         message -> {
-                            read(message).ifPresent(handler);
-                            stream.complete(message);
+                            String id = message.getValue().get(JobStreams.REQUEST_ID);
+                            try (var ignored = MDC.putCloseable(RequestIdFilter.MDC_KEY, id)) {
+                                read(message).ifPresent(handler);
+                                stream.complete(message);
+                            }
                         });
     }
 

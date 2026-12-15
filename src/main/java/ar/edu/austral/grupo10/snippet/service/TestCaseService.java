@@ -74,35 +74,46 @@ public class TestCaseService {
 
     // #9: correr un test alcanza con tener acceso al snippet.
     public TestRunResult run(String userId, UUID snippetId, UUID testId) {
-        access.requireRole(userId, snippetId);
-        // El test se lee antes que el snippet: si justo lo editan, la revisión que queda es la
-        // vieja y
-        // el resultado no se guarda.
-        TestCase testCase = find(snippetId, testId);
-        Snippet snippet = findSnippet(snippetId);
+        TestRun run = prepareRun(userId, snippetId, testId);
         TestRunResult result =
                 languages
-                        .get(snippet.getLanguage())
-                        .runTest(
-                                assets.get(snippet.getContentId()),
-                                snippet.getVersion(),
-                                testCase.getInputs(),
-                                testCase.getExpectedOutputs());
-        // Mientras corría pueden haberlo borrado, o haber editado el test o el código. En ese caso
-        // este
-        // resultado ya no vale: se devuelve a quien lo pidió, pero no se guarda.
+                        .get(run.language())
+                        .runTest(run.content(), run.version(), run.inputs(), run.expectedOutputs());
+        recordRun(run, result);
+        return result;
+    }
+
+    // Todo lo necesario para correr el test. También lo usa la ejecución en vivo.
+    public TestRun prepareRun(String userId, UUID snippetId, UUID testId) {
+        access.requireRole(userId, snippetId);
+        // El test se lee antes que el snippet: si justo lo editan, la revisión que queda es la
+        // vieja y el resultado no se guarda.
+        TestCase testCase = find(snippetId, testId);
+        Snippet snippet = findSnippet(snippetId);
+        return new TestRun(
+                testId,
+                testCase.getRunRevision(),
+                snippet.getLanguage(),
+                snippet.getVersion(),
+                assets.get(snippet.getContentId()),
+                testCase.getInputs(),
+                testCase.getExpectedOutputs());
+    }
+
+    // Mientras corría pueden haberlo borrado, o haber editado el test o el código. En ese caso este
+    // resultado ya no vale: se devuelve a quien lo pidió, pero no se guarda.
+    public void recordRun(TestRun run, TestRunResult result) {
         transaction.executeWithoutResult(
                 status ->
                         testCases
-                                .findForUpdate(testId)
-                                .filter(t -> t.getRunRevision() == testCase.getRunRevision())
+                                .findForUpdate(run.testId())
+                                .filter(t -> t.getRunRevision() == run.revision())
                                 .ifPresent(
                                         t ->
                                                 t.recordRun(
                                                         result.passed(),
                                                         result.outputs(),
                                                         result.error())));
-        return result;
     }
 
     private Snippet findSnippet(UUID id) {
