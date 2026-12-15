@@ -21,6 +21,10 @@ public class SecurityConfig {
                         auth ->
                                 auth.requestMatchers("/actuator/health/**")
                                         .permitAll()
+                                        // El WebSocket controla el token en su primer mensaje:
+                                        // el navegador no puede mandarlo en un header.
+                                        .requestMatchers(HttpMethod.GET, "/snippets/*/run")
+                                        .permitAll()
                                         .requestMatchers(
                                                 HttpMethod.GET,
                                                 "/snippets/**",

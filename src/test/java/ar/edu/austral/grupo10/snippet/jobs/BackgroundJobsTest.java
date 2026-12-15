@@ -183,4 +183,21 @@ class BackgroundJobsTest {
 
         awaitStatus(snippet, LintStatus.FAILED);
     }
+
+    @Test
+    void everyJobHasAnIdToFollowItInTheLogs() {
+        pendingLint();
+
+        await().atMost(Duration.ofSeconds(20))
+                .untilAsserted(
+                        () ->
+                                assertThat(
+                                                redis.<String, String>opsForStream()
+                                                        .range(REQUESTS, Range.unbounded()))
+                                        .isNotEmpty()
+                                        .allSatisfy(
+                                                message ->
+                                                        assertThat(message.getValue())
+                                                                .containsKey("requestId")));
+    }
 }
