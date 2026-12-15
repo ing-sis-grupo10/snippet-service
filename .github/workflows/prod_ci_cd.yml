@@ -30,6 +30,7 @@ jobs:
           DEV_SHA=$(git rev-parse --verify HEAD^2)
           git diff --exit-code --stat HEAD^2 HEAD
           docker buildx imagetools create -t $IMAGE:prod $IMAGE:$DEV_SHA
+          echo "DEV_SHA=$DEV_SHA" >> "$GITHUB_ENV"
 
       - name: Update service on VM with new image
         uses: appleboy/ssh-action@v1.2.5
@@ -40,4 +41,5 @@ jobs:
           script: |
             set -e
             echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u "${{ secrets.GHCR_USERNAME }}" --password-stdin
-            docker service update --with-registry-auth --image ${{ env.IMAGE }}:prod snippet_${{ github.event.repository.name }}
+            # Por commit y no por "prod": Swarm solo reemplaza las copias si cambia el nombre de la imagen.
+            docker service update --with-registry-auth --image ${{ env.IMAGE }}:${{ env.DEV_SHA }} snippet_${{ github.event.repository.name }}
